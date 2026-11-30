@@ -27,8 +27,7 @@ jobs:
 
       - name: Upload website to S3
         run: |
-          aws s3 cp ./index.html s3://group5-cloud-finance/index.html \
-            --content-type "text/html; charset=utf-8"
+          aws s3 sync ./ s3://group5-cloud-finance/ \
 
       - name: Refresh CloudFront cache
         run: |
