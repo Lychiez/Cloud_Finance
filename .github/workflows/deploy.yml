@@ -27,7 +27,7 @@ jobs:
 
       - name: Upload website to S3
         run: |
-          aws s3 sync ./ s3://group5-cloud-finance/ \ --delete
+          aws s3 sync ./ s3://group5-cloud-finance/ --delete
 
       - name: Refresh CloudFront cache
         run: |
