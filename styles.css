@@ -20,6 +20,54 @@ body {
     font-weight: bold;
 }
 
+.spending-form {
+    max-width: 24rem;
+    margin: 0 auto;
+}
+
+.spending-form label {
+    display: block;
+    margin-bottom: 0.5rem;
+    text-align: left;
+}
+
+.spending-form-controls {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.spending-form input {
+    min-width: 0;
+    flex: 1;
+    padding: 0.75rem;
+    font: inherit;
+}
+
+.spending-form button {
+    padding: 0.75rem 1rem;
+    font: inherit;
+    cursor: pointer;
+}
+
+.spending-entries {
+    max-width: 22rem;
+    margin: 1rem auto 0;
+    padding: 1rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+    text-align: left;
+}
+
+.spending-entries h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+}
+
+.spending-entries ul {
+    margin: 0;
+    padding-left: 1.5rem;
+}
+
 .top-summary {
     padding: 0 1.5rem;
     text-align: left;
@@ -50,5 +98,5 @@ body {
 }
 
 main {
-    padding: 4rem 1.5rem;
+    padding: 1.5rem 1.5rem 4rem;
 }

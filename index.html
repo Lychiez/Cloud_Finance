@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cloud Finance</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="script.js" defer></script>
 </head>
 <body>
     <section class="spending-summary" aria-labelledby="spending-title">
@@ -21,7 +22,20 @@
         </div>
     </section>
     <main>
+        <form id="spending-form" class="spending-form">
+            <label for="spending-input">Insert Amount</label>
+            <div class="spending-form-controls">
+                <input id="spending-input" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                <button type="submit">Add</button>
+            </div>
+        </form>
 
+        <div class="spending-entries" aria-live="polite">
+            <h2>Entered amounts</h2>
+            <ul id="spending-list">
+                <li id="spending-empty">No amounts entered yet.</li>
+            </ul>
+        </div>
     </main>
 </body>
 </html>
