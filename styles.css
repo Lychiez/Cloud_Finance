@@ -1,0 +1,54 @@
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: #1f2937;
+}
+
+.spending-summary {
+    padding: 1.5rem 1.5rem 0;
+    text-align: center;
+}
+
+.spending-summary h1 { /* Top Spending */
+    margin: 0;
+    font-size: 2.75rem;
+}
+
+#total-spending-amount {
+    margin: 0.75rem 0 0;
+    font-size: 2.5rem;
+    font-weight: bold;
+}
+
+.top-summary {
+    padding: 0 1.5rem;
+    text-align: left;
+}
+
+.top-summary h2 { /* Top Three Spending Categories */
+    margin: 1rem 0 0.25rem;
+    font-size: 2rem;
+}
+
+.paragraph-row { /* This is the 1. 2. 3. */
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 1.75rem;
+    gap: 1rem;
+}
+
+.paragraph-row p {
+    margin: 0;
+}
+
+.paragraph-row p:nth-child(2) {
+    text-align: center;
+}
+
+.paragraph-row p:nth-child(3) {
+    text-align: right;
+}
+
+main {
+    padding: 4rem 1.5rem;
+}
