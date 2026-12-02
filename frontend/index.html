@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cloud Finance</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <section class="spending-summary" aria-labelledby="spending-title">
+        <h1 id="spending-title">Total Spending</h1>
+        <p id="total-spending-amount">$0.00</p>
+    </section>
+
+    <section class="top-summary" aria-labelledby="top-title">
+        <h2 id="top-title">Top Three Spending Categories</h2>
+        <div class="paragraph-row">
+            <p>1. Food: $155.32 </p>
+            <p>2. Games: $102.78</p>
+            <p>3. Finance: $92.32</p>
+        </div>
+    </section>
+    <main>
+        <form id="spending-form" class="spending-form">
+            <label for="spending-input">Insert Amount</label>
+            <div class="spending-form-controls">
+                <input id="spending-input" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                <button type="submit">Add</button>
+            </div>
+        </form>
+
+        <div class="spending-entries" aria-live="polite">
+            <h2>Entered amounts</h2>
+            <ul id="spending-list">
+                <li id="spending-empty">No amounts entered yet.</li>
+            </ul>
+        </div>
+    </main>
+</body>
+</html>
