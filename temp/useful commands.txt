@@ -1,0 +1,9 @@
+aws login
+
+aws sts get-caller-identity
+
+cdk init app --language=python
+
+
+# MUST RUN EVERY NEW TERMINAL TO ACTIVATE ENVIRONMENT AND USE CDK COMMANDS
+.venv/bin/activate
