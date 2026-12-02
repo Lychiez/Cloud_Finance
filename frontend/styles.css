@@ -1,0 +1,102 @@
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: #1f2937;
+}
+
+.spending-summary {
+    padding: 1.5rem 1.5rem 0;
+    text-align: center;
+}
+
+.spending-summary h1 { /* Top Spending */
+    margin: 0;
+    font-size: 2.75rem;
+}
+
+#total-spending-amount {
+    margin: 0.75rem 0 0;
+    font-size: 2.5rem;
+    font-weight: bold;
+}
+
+.spending-form {
+    max-width: 24rem;
+    margin: 0 auto;
+}
+
+.spending-form label {
+    display: block;
+    margin-bottom: 0.5rem;
+    text-align: left;
+}
+
+.spending-form-controls {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.spending-form input {
+    min-width: 0;
+    flex: 1;
+    padding: 0.75rem;
+    font: inherit;
+}
+
+.spending-form button {
+    padding: 0.75rem 1rem;
+    font: inherit;
+    cursor: pointer;
+}
+
+.spending-entries {
+    max-width: 22rem;
+    margin: 1rem auto 0;
+    padding: 1rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+    text-align: left;
+}
+
+.spending-entries h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+}
+
+.spending-entries ul {
+    margin: 0;
+    padding-left: 1.5rem;
+}
+
+.top-summary {
+    padding: 0 1.5rem;
+    text-align: left;
+}
+
+.top-summary h2 { /* Top Three Spending Categories */
+    margin: 1rem 0 0.25rem;
+    font-size: 2rem;
+}
+
+.paragraph-row { /* This is the 1. 2. 3. */
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 1.75rem;
+    gap: 1rem;
+}
+
+.paragraph-row p {
+    margin: 0;
+}
+
+.paragraph-row p:nth-child(2) {
+    text-align: center;
+}
+
+.paragraph-row p:nth-child(3) {
+    text-align: right;
+}
+
+main {
+    padding: 1.5rem 1.5rem 4rem;
+}
