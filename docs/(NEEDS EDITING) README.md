@@ -1,16 +1,15 @@
 Copyright Alex Ly 2026
 
-Cloud_Finance README
-Features
-Live status bar clock — displays the current system time in the status bar, updating automatically every second.
-Click-to-start countdown timer — clicking the clock prompts for a duration in hours, minutes, and seconds, then counts down in place of the clock.
-Persistent timer defaults — the last-used timer duration is saved via VS Code's globalState and pre-filled the next time you set a timer, even after restarting VS Code.
-Unmissable completion alert — when the timer finishes, a modal dialog box appears in the center of the screen and must be dismissed before you can continue working.
-Audio notification — a sound plays automatically when the timer completes, in addition to the modal dialog.
-Cancel-in-progress option — clicking the clock while a timer is running offers the option to cancel it early instead of starting a new one.
+Cloud_Finance - README
+Features:
+    * Live Status Bar Clock — Displays the current system time in the status bar, updating automatically every second.
+    * Click-to-Start Countdown Timer — Clicking the clock prompts for a duration in hours, minutes, and seconds, then counts down in place of the clock.
+    * Persistent timer defaults — The last-used timer duration is saved via VS Code's globalState and pre-filled the next time you set a timer, even after restarting VS Code.
+    * Unmissable Completion Alert — When the timer finishes, a modal dialog box appears in the center of the screen and must be dismissed before you can continue working.
+    * Audio Notification — a sound plays automatically when the timer completes, in addition to the modal dialog.
+    * Cancel-in-Progress Option — Clicking the clock while a timer is running offers the option to cancel it early instead of starting a new one.
 Release Notes
-1.0.0
-Initial release of status-bar-clock extension.
+    1.0.0: Initial release of status-bar-clock extension.
 Known Issues
 Due to using esbuild.js there are times when a race condition occurs when using F5 key to compile and run, which triggers a preLaunchTask that starts esbuild.js in watch mode. VS Code is supposed to wait until that task reports "ready" before launching the Extension Development Host. But esbuild's watch mode sometimes reports its problem-matcher pattern late (or the debugger attaches slightly before the first bundle write finishes), so the host window launches against a not-yet-ready or empty out/extension.js, fails to find the activate() function properly, and closes. To avoid this just wait 3 seconds before pressing F5 to compile and run again.
 Requirements
