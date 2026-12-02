@@ -97,6 +97,10 @@ body {
     text-align: right;
 }
 
+.negative-entry{
+    color: green;
+}
+
 main {
     padding: 1.5rem 1.5rem 4rem;
 }
