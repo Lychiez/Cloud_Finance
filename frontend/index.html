@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cloud Finance</title>
     <link rel="stylesheet" href="styles.css?v=7">
-    <script src="script.js?v=4" defer></script>
+    <script src="script.js?v=5" defer></script>
 </head>
 <body>
     <section class="spending-summary" aria-labelledby="spending-title">
@@ -15,10 +15,8 @@
 
     <section class="top-summary" aria-labelledby="top-title">
         <h2 id="top-title">Top Three Spending Categories</h2>
-        <div class="paragraph-row">
-            <p>1. Food: $155.32 </p>
-            <p>2. Games: $102.78</p>
-            <p>3. Finance: $92.32</p>
+        <div id="top-categories" class="paragraph-row" aria-live="polite">
+            <p>No Records</p>
         </div>
     </section>
     <main>
