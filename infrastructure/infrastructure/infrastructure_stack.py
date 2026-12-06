@@ -14,7 +14,9 @@ class InfrastructureStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        # The code that defines your stack goes here
+        # The code that defines your stack goes here.
+
+        # DynamoDB Table:
         self.table = dynamodb.Table(
             self, "TransactionsTable",
             partition_key = dynamodb.Attribute(name = "userId", type = dynamodb.AttributeType.STRING),
@@ -22,6 +24,8 @@ class InfrastructureStack(Stack):
             billing_mode = dynamodb.BillingMode.PAY_PER_REQUEST,
             removal_policy = RemovalPolicy.DESTROY,  # cdk destroy removes it
         )
+
+        # Lambda Functions:
         hello_fn = _lambda.Function(
             self, "HelloFunction",
             runtime = _lambda.Runtime.PYTHON_3_12,
@@ -31,7 +35,28 @@ class InfrastructureStack(Stack):
             timeout = Duration.seconds(10),
         )
         self.table.grant_read_write_data(hello_fn)   # the IAM permission
+        
+        add_entry = _lambda.Function(
+            self, "AddEntryFunction",
+            runtime = _lambda.Runtime.PYTHON_3_12,
+            handler = "add_entry.handler",
+            code = _lambda.Code.from_asset("../backend/lambdas"),
+            environment = {"TABLE_NAME": self.table.table_name},
+            timeout = Duration.seconds(10)
+        )
+        self.table.grant_write_data(add_entry)
 
+        rm_entry = _lambda.Function(
+            self, "RemoveEntryFunction",
+            runtime = _lambda.Runtime.PYTHON_3_12,
+            handler = "rm_entry.handler",
+            code = _lambda.Code.from_asset("../backend/lambdas"),
+            environment = {"TABLE_NAME": self.table.table_name},
+            timeout = Duration.seconds(10)
+        )
+        self.table.grant_write_data(rm_entry)
+
+        # API Gateway + Routes to other AWS Services:
         api = apigw.RestApi(
             self, "FinanceApi",
             default_cors_preflight_options=apigw.CorsOptions(
@@ -40,8 +65,13 @@ class InfrastructureStack(Stack):
             ),
         )
         api.root.add_resource("hello").add_method("GET", apigw.LambdaIntegration(hello_fn))
-
+        entries = api.root.add_resource("entries")
+        entries.add_method("POST", apigw.LambdaIntegration(add_entry))
+        entry_date = entries.add_resource("{date}")
+        entry = entry_date.add_resource("{transactionId}")
+        entry.add_method("DELETE", apigw.LambdaIntegration(rm_entry))
         CfnOutput(self, "ApiUrl", value=api.url)
+
         # example resource
         # queue = sqs.Queue(
         #     self, "InfrastructureQueue",
