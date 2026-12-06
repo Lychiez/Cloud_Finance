@@ -7,3 +7,8 @@ cdk init app --language=python
 
 # MUST RUN EVERY NEW TERMINAL TO ACTIVATE ENVIRONMENT AND USE CDK COMMANDS
 .venv/bin/activate
+
+
+cdk synth
+cdk diff
+cdk deploy
