@@ -56,6 +56,16 @@ class InfrastructureStack(Stack):
         )
         self.table.grant_write_data(rm_entry)
 
+        sum_all = _lambda.Function(
+            self, "SumAllFunction",
+            runtime = _lambda.Runtime.PYTHON_3_12,
+            handler = "sum_all.handler",
+            code = _lambda.Code.from_asset("../backend/lambdas"),
+            environment = {"TABLE_NAME": self.table.table_name},
+            timeout = Duration.seconds(10)
+        )
+        self.table.grant_read_data(sum_all)
+
         # API Gateway + Routes to other AWS Services:
         api = apigw.RestApi(
             self, "FinanceApi",
@@ -70,6 +80,8 @@ class InfrastructureStack(Stack):
         entry_date = entries.add_resource("{date}")
         entry = entry_date.add_resource("{transactionId}")
         entry.add_method("DELETE", apigw.LambdaIntegration(rm_entry))
+        sum_resource = entries.add_resource("sum")
+        sum_resource.add_method("GET", apigw.LambdaIntegration(sum_all))
         CfnOutput(self, "ApiUrl", value=api.url)
 
         # example resource
