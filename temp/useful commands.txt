@@ -12,3 +12,10 @@ cdk init app --language=python
 cdk synth
 cdk diff
 cdk deploy
+
+cd infrastructure
+source .venv/bin/activate
+cdk diff
+cdk deploy
+
+aws cloudformation describe-stacks --stack-name InfrastructureStack --query "Stacks[0].Outputs"

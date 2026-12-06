@@ -20,7 +20,7 @@ class InfrastructureStack(Stack):
             partition_key = dynamodb.Attribute(name = "userId", type = dynamodb.AttributeType.STRING),
             sort_key = dynamodb.Attribute(name = "sk", type = dynamodb.AttributeType.STRING),  # "date#transactionId"
             billing_mode = dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy = RemovalPolicy.DESTROY,  # fine for a class project; cdk destroy removes it
+            removal_policy = RemovalPolicy.DESTROY,  # cdk destroy removes it
         )
         hello_fn = _lambda.Function(
             self, "HelloFunction",
