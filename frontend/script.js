@@ -12,6 +12,9 @@ const signOutButton = document.getElementById('sign-out-button');
 const financeApp = document.getElementById('finance-app');
 const appMessage = document.getElementById('app-message');
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const entryDateFormatter = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC',
+});
 const TOKEN_KEY = 'cloudFinanceTokens';
 const VERIFIER_KEY = 'cloudFinancePkceVerifier';
 const STATE_KEY = 'cloudFinanceOAuthState';
@@ -124,7 +127,7 @@ function signedOut(message = '') {
     spendingList.replaceChildren();
     const empty = document.createElement('li');
     empty.id = 'spending-empty';
-    empty.textContent = 'No amounts entered yet.';
+    empty.textContent = 'No Expenses Entered Yet...';
     spendingList.append(empty);
     topCategories.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'No Records' }));
     if (message) showMessage(message);
@@ -157,13 +160,42 @@ async function apiRequest(path, options = {}) {
     return body;
 }
 
+function formatEntryDate(date) {
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return date || 'Undated';
+    const parsed = new Date(`${date}T00:00:00Z`);
+    return Number.isNaN(parsed.getTime()) ? date : entryDateFormatter.format(parsed);
+}
+
+function entryCreatedAt(entry) {
+    // New IDs start with creation time; older UUIDs have no sortable time.
+    const match = /^(\d{13})-/.exec(entry.transactionId || '');
+    return match ? Number(match[1]) : 0;
+}
+
 function renderEntries() {
-    entries.sort((a, b) => `${b.date}#${b.transactionId}`.localeCompare(`${a.date}#${a.transactionId}`));
+    entries.sort((a, b) => b.date.localeCompare(a.date)
+        || entryCreatedAt(b) - entryCreatedAt(a)
+        || b.transactionId.localeCompare(a.transactionId));
     let totalCents = 0;
     const categoryTotals = new Map();
+    let currentDate = null;
+    let dayList = null;
     spendingList.replaceChildren();
 
     for (const entry of entries) {
+        if (!dayList || entry.date !== currentDate) {
+            currentDate = entry.date;
+            const dayGroup = document.createElement('li');
+            dayGroup.className = 'date-group';
+            const heading = document.createElement('h3');
+            heading.className = 'date-banner';
+            heading.textContent = formatEntryDate(currentDate);
+            dayList = document.createElement('ul');
+            dayList.className = 'date-transactions';
+            dayGroup.prepend(heading, dayList);
+            spendingList.append(dayGroup);
+        }
+
         const amountCents = Number(entry.amountCents);
         totalCents += amountCents;
         const category = entry.category || 'Other';
@@ -171,9 +203,16 @@ function renderEntries() {
 
         const item = document.createElement('li');
         item.className = 'spending-entry';
+        item.dataset.category = category;
+        const details = document.createElement('div');
+        details.className = 'entry-details';
         const description = document.createElement('span');
         description.className = 'entry-description';
-        description.textContent = `${entry.description || category} · ${entry.date}`;
+        description.textContent = entry.description || 'Transaction';
+        const categoryLabel = document.createElement('span');
+        categoryLabel.className = 'entry-category';
+        categoryLabel.textContent = category;
+        details.append(description, categoryLabel);
         const amount = document.createElement('span');
         amount.className = 'entry-amount';
         amount.textContent = currency.format(amountCents / 100);
@@ -184,14 +223,14 @@ function renderEntries() {
         remove.textContent = 'Delete';
         remove.setAttribute('aria-label', `Delete ${entry.description || 'transaction'}`);
         remove.addEventListener('click', () => deleteEntry(entry));
-        item.append(description, amount, remove);
-        spendingList.append(item);
+        item.append(details, amount, remove);
+        dayList.append(item);
     }
 
     if (!entries.length) {
         const empty = document.createElement('li');
         empty.id = 'spending-empty';
-        empty.textContent = 'No amounts entered yet.';
+        empty.textContent = 'No Expenses Entered Yet...';
         spendingList.append(empty);
     }
 
@@ -201,7 +240,12 @@ function renderEntries() {
     topCategories.replaceChildren(...(topThree.length
         ? topThree.map(([category, cents], index) => {
             const item = document.createElement('p');
-            item.textContent = `${index + 1}. ${category}: ${currency.format(cents / 100)}`;
+            item.className = 'top-category';
+            item.dataset.category = category;
+            const name = document.createElement('span');
+            name.className = 'top-category-name';
+            name.textContent = category;
+            item.append(`${index + 1}. `, name, `: ${currency.format(cents / 100)}`);
             return item;
         })
         : [Object.assign(document.createElement('p'), { textContent: 'No Records' })]));
@@ -239,10 +283,11 @@ spendingForm.addEventListener('submit', async (event) => {
     const category = categorySelect.value;
     if (!description || !category || !Number.isFinite(amount) || amount === 0) return;
 
-    const date = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const date = now.toISOString().slice(0, 10);
     const entry = {
         date,
-        transactionId: crypto.randomUUID(),
+        transactionId: `${now.getTime()}-${crypto.randomUUID()}`,
         amount: Math.round(amount * 100) / 100,
         description,
         category,
