@@ -94,6 +94,7 @@ async function exchangeCode(code, returnedState) {
     if (!response.ok || !result.id_token) {
         throw new Error(result.error_description || result.error || 'Could not complete sign-in.');
     }
+    result.issued_at = Date.now();
     tokens = result;
     sessionStorage.setItem(TOKEN_KEY, JSON.stringify(result));
     window.history.replaceState({}, document.title, redirectUri());
