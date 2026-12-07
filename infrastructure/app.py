@@ -7,7 +7,7 @@ from infrastructure.infrastructure_stack import InfrastructureStack
 
 
 app = cdk.App()
-InfrastructureStack(app, "InfrastructureStack",
+InfrastructureStack(app, "CloudFinanceStack",
     # Specify the AWS account and region from the CDK CLI environment.
     env=cdk.Environment(account=os.getenv('CDK_DEFAULT_ACCOUNT'), region=os.getenv('CDK_DEFAULT_REGION')),
     )
