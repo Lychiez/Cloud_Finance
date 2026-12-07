@@ -1,7 +1,8 @@
 body {
     margin: 0;
-    font-family: Arial, sans-serif;
+    font-family: 'Plus Jakarta Sans', Arial, sans-serif;
     color: #1f2937;
+    background: #f8fafc;
 }
 
 .account-bar {
@@ -62,9 +63,27 @@ body {
     height: 2.75rem;
     padding: 0.5rem;
 }
+.spending-form input, .category-field select {
+    padding: 10px 14px;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    background: #fff;
+}
+.spending-form input:focus, .category-field select:focus {
+    border-color: #2563EB;
+    outline: 2px solid #2563EB;
+    outline-offset: 2px;
+}
 #spending-input { flex: 1 1 7rem; }
 #description-input { flex: 2 1 12rem; }
-.spending-form button { padding-inline: 1rem; font: inherit; cursor: pointer; }
+.spending-form button {
+    border-radius: 8px;
+    background-color: #00009f;
+    color: white;
+    padding-inline: 1rem;
+    font: inherit;
+    cursor: pointer;
+}
 
 @media (max-width: 34rem) {
     .spending-form-controls { grid-template-columns: minmax(0, 1fr) minmax(6rem, 8rem); }
@@ -74,24 +93,48 @@ body {
 }
 
 .spending-entries {
-    max-width: 32rem;
+    max-width: 48rem;
     margin: 1rem auto 0;
-    padding: 1rem;
-    border: 1px solid #cbd5e1;
+    padding: 24px;
+    border: 2px solid #383737;
     border-radius: 0.5rem;
     text-align: left;
 }
 .spending-entries h2 { margin: 0 0 0.5rem; font-size: 1rem; }
 .spending-entries ul { margin: 0; padding: 0; list-style: none; }
+#spending-empty {
+    padding: 0.75rem 0;
+    color: #64748B;
+    font-size: 0.9rem;
+    text-align: center;
+}
+.date-group + .date-group { margin-top: 1rem; }
+.date-banner {
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.25rem;
+    background: #e5e7eb;
+    color: #374151;
+    font-size: 0.95rem;
+}
+.spending-entry, .top-category {
+    --category-color: #f59e0b;
+}
+.spending-entry[data-category="Grocery"], .top-category[data-category="Grocery"] { --category-color: #8B5CF6; }
+.spending-entry[data-category="Food"], .top-category[data-category="Food"] { --category-color: #3700ff; }
+.spending-entry[data-category="Games"], .top-category[data-category="Games"] { --category-color: #ff0000; }
+.spending-entry[data-category="Finance"], .top-category[data-category="Finance"] { --category-color: #025b05; }
 .spending-entry {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid #e2e8f0;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 2px solid var(--category-color);
 }
+.entry-details { display: flex; flex-direction: column; min-width: 0; }
 .entry-description { overflow-wrap: anywhere; }
+.entry-category { margin-top: 0.15rem; color: #6b7280; font-size: 0.85rem; }
 .entry-amount { text-align: right; white-space: nowrap; }
 .delete-entry { padding: 0.3rem 0.5rem; font-size: 0.85rem; }
 
@@ -100,10 +143,20 @@ body {
 .paragraph-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 1rem;
-    font-size: 1.25rem;
+    gap: .5rem;
+    font-size: 1.5rem;
 }
 .paragraph-row p { margin: 0; }
+.top-category-name::before {
+    content: '';
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-right: 0.35rem;
+    border-radius: 50%;
+    background: var(--category-color);
+    vertical-align: middle;
+}
 .paragraph-row p:nth-child(2) { text-align: center; }
 .paragraph-row p:nth-child(3) { text-align: right; }
 .negative-entry { color: green; }

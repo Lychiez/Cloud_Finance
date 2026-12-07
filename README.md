@@ -158,7 +158,7 @@ docs/             Team notes
 
 ## Use of AI
 
-- **Claude Code (Anthropic, Claude Opus 5.5)** was used. It wrote the CloudWatch dashboard, 
+- **Claude Code (Anthropic, Claude Opus 5.5)** was used. It wrote the CloudWatch dashboard,
   the CDK unit tests, and this README (including
   the Monitoring and Scaling sections). It also fixed a bug that stopped
   the stack from synthesizing (API Gateway authorizer argument).

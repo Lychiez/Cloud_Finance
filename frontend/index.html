@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cloud Finance</title>
-    <link rel="stylesheet" href="styles.css?v=8">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=20">
     <script src="aws-exports.js?v=2" defer></script>
-    <script src="script.js?v=7" defer></script>
+    <script src="script.js?v=15" defer></script>
 </head>
 <body>
     <header class="account-bar">
@@ -43,10 +46,11 @@
                         <label for="category-select" class="field-label">Category</label>
                         <select name="category" id="category-select" required>
                             <option value="" selected disabled>Select</option>
-                            <option value="Food">Food</option>
-                            <option value="Games">Games</option>
-                            <option value="Finance">Finance</option>
-                            <option value="Other">Other</option>
+                            <option value="Food">🔵 Food and Drinks</option>
+                            <option value="Grocery">🟣 Grocery</option>
+                            <option value="Games">🔴 Games</option>
+                            <option value="Finance">🟢 Finance</option>
+                            <option value="Other">🟠 Other</option>
                         </select>
                     </div>
                     <button type="submit">Add</button>
@@ -54,9 +58,9 @@
             </form>
 
             <div class="spending-entries" aria-live="polite">
-                <h2>Entered Amounts</h2>
+                <h2>Expenses</h2>
                 <ul id="spending-list">
-                    <li id="spending-empty">No amounts entered yet.</li>
+                    <li id="spending-empty">No Expenses Entered Yet...</li>
                 </ul>
             </div>
         </main>
