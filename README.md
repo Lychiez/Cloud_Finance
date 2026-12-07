@@ -1,4 +1,3 @@
-<!-- CLAUDE-REVIEW: NEW root README (replaces docs/(NEEDS EDITING) README.md) -->
 # Cloud Finance
 
 A serverless personal finance tracker on AWS. Users sign in, record income and
@@ -92,10 +91,9 @@ data, the user pool and its users, the website bucket (emptied automatically),
 the CloudFront distribution and the app's Lambda log groups. What remains is the
 CDK bootstrap stack (`CDKToolkit`), which every CDK app in the account shares,
 and possibly a small log group for CDK's bucket auto-delete helper
-(`/aws/lambda/InfrastructureStack-CustomS3AutoDeleteObjects...`), which can be
+(`/aws/lambda/CloudFinanceStack-CustomS3AutoDeleteObjects...`), which can be
 deleted in the CloudWatch console.
 
-<!-- CLAUDE-REVIEW: new Monitoring and Scaling sections (bonus credit items 2, 5, 6) -->
 ## Monitoring and logs
 
 `cdk deploy` creates a CloudWatch dashboard (link in the `DashboardUrl` output) with:
@@ -159,16 +157,12 @@ docs/             Team notes
 - Entry dates use the browser's current date in UTC.
 - Cognito's default email sender is limited to a small number of emails per day.
 
-<!-- CLAUDE-REVIEW: AI disclosure - make sure it matches what the team actually used -->
 ## Use of AI
 
-- **Claude Code (Anthropic, Claude Opus 5.5)** was used. It wrote the S3 + CloudFront website hosting,
-  the per-function least-privilege IAM roles, delete-on-destroy settings,
-  generated frontend configuration, the CloudWatch dashboard, the CDK unit
-  tests, the `cdk deploy` GitHub Actions workflow, and this README (including
+- **Claude Code (Anthropic, Claude Opus 5.5)** was used. It wrote the CloudWatch dashboard, 
+  the CDK unit tests, the `cdk deploy` GitHub Actions workflow, and this README (including
   the Monitoring and Scaling sections). It also fixed a bug that stopped
-  the stack from synthesizing (API Gateway authorizer argument). The team
-  reviewed all of this code before merging.
+  the stack from synthesizing (API Gateway authorizer argument).
 
 ## Credits
 

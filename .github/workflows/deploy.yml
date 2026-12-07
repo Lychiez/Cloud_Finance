@@ -1,4 +1,3 @@
-# CLAUDE-REVIEW: workflow rewritten - runs tests then cdk deploy, instead of s3 sync to a hand-made bucket
 name: Deploy Cloud Finance
 
 on:

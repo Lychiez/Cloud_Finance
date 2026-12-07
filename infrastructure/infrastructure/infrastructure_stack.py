@@ -121,9 +121,12 @@ class InfrastructureStack(Stack):
             "FRONTEND_ORIGIN": frontend_origin,
         }
 
-        def make_function(construct_id: str, handler: str, table_actions: list[str]) -> _lambda.Function:
+        # CLAUDE-NAMES: added function_name parameter -> fixed Lambda + log group names in the console
+        def make_function(construct_id: str, function_name: str, handler: str,
+                          table_actions: list[str]) -> _lambda.Function:
             log_group = logs.LogGroup(
                 self, f"{construct_id}Logs",
+                log_group_name=f"/aws/lambda/{function_name}",  # CLAUDE-NAMES
                 retention=logs.RetentionDays.ONE_WEEK,
                 removal_policy=RemovalPolicy.DESTROY,
             )
@@ -139,6 +142,7 @@ class InfrastructureStack(Stack):
                 ))
             return _lambda.Function(
                 self, construct_id,
+                function_name=function_name,  # CLAUDE-NAMES
                 runtime=_lambda.Runtime.PYTHON_3_12,
                 handler=handler,
                 code=_lambda.Code.from_asset(LAMBDA_CODE_DIR),
@@ -148,11 +152,16 @@ class InfrastructureStack(Stack):
                 log_group=log_group,
             )
 
-        hello_fn = make_function("HelloFunction", "hello.handler", [])
-        add_entry = make_function("AddEntryFunction", "add_entry.handler", ["dynamodb:PutItem"])
-        rm_entry = make_function("RemoveEntryFunction", "rm_entry.handler", ["dynamodb:DeleteItem"])
-        sum_all = make_function("SumAllFunction", "sum_all.handler", ["dynamodb:Query"])
-        get_entries = make_function("GetEntriesFunction", "get_entries.handler", ["dynamodb:Query"])
+        # CLAUDE-NAMES: Lambda names as they appear in the console
+        hello_fn = make_function("HelloFunction", "cloud-finance-hello", "hello.handler", [])
+        add_entry = make_function("AddEntryFunction", "cloud-finance-add-entry", "add_entry.handler",
+                                  ["dynamodb:PutItem"])
+        rm_entry = make_function("RemoveEntryFunction", "cloud-finance-remove-entry", "rm_entry.handler",
+                                 ["dynamodb:DeleteItem"])
+        sum_all = make_function("SumAllFunction", "cloud-finance-sum-all", "sum_all.handler",
+                                ["dynamodb:Query"])
+        get_entries = make_function("GetEntriesFunction", "cloud-finance-get-entries", "get_entries.handler",
+                                    ["dynamodb:Query"])
 
         # ---------------------------------------------------------------
         # API Gateway
@@ -266,6 +275,7 @@ class InfrastructureStack(Stack):
 
         dashboard = cloudwatch.Dashboard(
             self, "FinanceDashboard",
+            dashboard_name="CloudFinance-Dashboard",  # CLAUDE-NAMES: dashboard name in CloudWatch
             default_interval=Duration.hours(3),
         )
         dashboard.add_widgets(

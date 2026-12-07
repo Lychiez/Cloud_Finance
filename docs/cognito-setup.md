@@ -1,4 +1,3 @@
-<!-- CLAUDE-REVIEW: rewritten; manual setup steps are now done by cdk deploy -->
 # Cognito setup
 
 Cognito is fully configured by `cdk deploy`; no manual steps are needed.

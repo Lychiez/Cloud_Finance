@@ -14,4 +14,4 @@ source .venv/bin/activate
 cdk diff
 cdk deploy
 
-aws cloudformation describe-stacks --stack-name InfrastructureStack --query "Stacks[0].Outputs"
+aws cloudformation describe-stacks --stack-name CloudFinanceStack --query "Stacks[0].Outputs"
