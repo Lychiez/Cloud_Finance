@@ -4,89 +4,147 @@ from aws_cdk import (
     RemovalPolicy,
     Stack,
     aws_apigateway as apigw,
+    aws_cognito as cognito,
     aws_dynamodb as dynamodb,
     aws_lambda as _lambda,
 )
 from constructs import Construct
+
 
 class InfrastructureStack(Stack):
 
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        # The code that defines your stack goes here.
+        frontend_origin = "https://d2j8q40q7b0t1m.cloudfront.net"
 
-        # DynamoDB Table:
         self.table = dynamodb.Table(
             self, "TransactionsTable",
-            partition_key = dynamodb.Attribute(name = "userId", type = dynamodb.AttributeType.STRING),
-            sort_key = dynamodb.Attribute(name = "sk", type = dynamodb.AttributeType.STRING),  # "date#transactionId"
-            billing_mode = dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy = RemovalPolicy.DESTROY,  # cdk destroy removes it
+            partition_key=dynamodb.Attribute(name="userId", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.RETAIN,
         )
 
-        # Lambda Functions:
+        user_pool = cognito.UserPool(
+            self, "CloudFinanceUserPool",
+            self_sign_up_enabled=True,
+            sign_in_aliases=cognito.SignInAliases(email=True),
+            standard_attributes=cognito.StandardAttributes(
+                email=cognito.StandardAttribute(required=True, mutable=True)
+            ),
+            password_policy=cognito.PasswordPolicy(
+                min_length=12,
+                require_lowercase=True,
+                require_uppercase=True,
+                require_digits=True,
+                require_symbols=True,
+            ),
+        )
+
+        domain = user_pool.add_domain(
+            "CloudFinanceDomain",
+            cognito_domain=cognito.CognitoDomainOptions(
+                domain_prefix=f"cloud-finance-{self.account.lower()}"
+            ),
+        )
+
+        app_client = user_pool.add_client(
+            "CloudFinanceWebClient",
+            generate_secret=False,
+            auth_flows=cognito.AuthFlow(user_srp=True),
+            o_auth=cognito.OAuthSettings(
+                flows=cognito.OAuthFlows(authorization_code_grant=True),
+                scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
+                callback_urls=[frontend_origin, f"{frontend_origin}/"],
+                logout_urls=[frontend_origin, f"{frontend_origin}/"],
+            ),
+            prevent_user_existence_errors=True,
+        )
+
         hello_fn = _lambda.Function(
             self, "HelloFunction",
-            runtime = _lambda.Runtime.PYTHON_3_12,
-            handler = "hello.handler",
-            code = _lambda.Code.from_asset("../backend/lambdas"),
-            environment = {"TABLE_NAME": self.table.table_name},
-            timeout = Duration.seconds(10),
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="hello.handler",
+            code=_lambda.Code.from_asset("../backend/lambdas"),
+            environment={"TABLE_NAME": self.table.table_name},
+            timeout=Duration.seconds(10),
         )
-        self.table.grant_read_write_data(hello_fn)   # the IAM permission
-        
+        self.table.grant_read_write_data(hello_fn)
+
         add_entry = _lambda.Function(
             self, "AddEntryFunction",
-            runtime = _lambda.Runtime.PYTHON_3_12,
-            handler = "add_entry.handler",
-            code = _lambda.Code.from_asset("../backend/lambdas"),
-            environment = {"TABLE_NAME": self.table.table_name},
-            timeout = Duration.seconds(10)
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="add_entry.handler",
+            code=_lambda.Code.from_asset("../backend/lambdas"),
+            environment={"TABLE_NAME": self.table.table_name},
+            timeout=Duration.seconds(10),
         )
         self.table.grant_write_data(add_entry)
 
         rm_entry = _lambda.Function(
             self, "RemoveEntryFunction",
-            runtime = _lambda.Runtime.PYTHON_3_12,
-            handler = "rm_entry.handler",
-            code = _lambda.Code.from_asset("../backend/lambdas"),
-            environment = {"TABLE_NAME": self.table.table_name},
-            timeout = Duration.seconds(10)
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="rm_entry.handler",
+            code=_lambda.Code.from_asset("../backend/lambdas"),
+            environment={"TABLE_NAME": self.table.table_name},
+            timeout=Duration.seconds(10),
         )
         self.table.grant_write_data(rm_entry)
 
         sum_all = _lambda.Function(
             self, "SumAllFunction",
-            runtime = _lambda.Runtime.PYTHON_3_12,
-            handler = "sum_all.handler",
-            code = _lambda.Code.from_asset("../backend/lambdas"),
-            environment = {"TABLE_NAME": self.table.table_name},
-            timeout = Duration.seconds(10)
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="sum_all.handler",
+            code=_lambda.Code.from_asset("../backend/lambdas"),
+            environment={"TABLE_NAME": self.table.table_name},
+            timeout=Duration.seconds(10),
         )
         self.table.grant_read_data(sum_all)
 
-        # API Gateway + Routes to other AWS Services:
+        get_entries = _lambda.Function(
+            self, "GetEntriesFunction",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="get_entries.handler",
+            code=_lambda.Code.from_asset("../backend/lambdas"),
+            environment={"TABLE_NAME": self.table.table_name},
+            timeout=Duration.seconds(10),
+        )
+        self.table.grant_read_data(get_entries)
+
         api = apigw.RestApi(
             self, "FinanceApi",
             default_cors_preflight_options=apigw.CorsOptions(
-                allow_origins=apigw.Cors.ALL_ORIGINS,
+                allow_origins=[frontend_origin],
                 allow_methods=apigw.Cors.ALL_METHODS,
+                allow_headers=["Authorization", "Content-Type"],
             ),
         )
-        api.root.add_resource("hello").add_method("GET", apigw.LambdaIntegration(hello_fn))
+
+        authorizer = apigw.CognitoUserPoolsAuthorizer(
+            self, "FinanceCognitoAuthorizer",
+            cognito_user_pools=[user_pool],
+        )
+        auth = apigw.MethodOptions(authorizer=authorizer)
+
+        api.root.add_resource("hello").add_method(
+            "GET", apigw.LambdaIntegration(hello_fn), auth
+        )
+
         entries = api.root.add_resource("entries")
-        entries.add_method("POST", apigw.LambdaIntegration(add_entry))
+        entries.add_method("GET", apigw.LambdaIntegration(get_entries), auth)
+        entries.add_method("POST", apigw.LambdaIntegration(add_entry), auth)
+
         entry_date = entries.add_resource("{date}")
         entry = entry_date.add_resource("{transactionId}")
-        entry.add_method("DELETE", apigw.LambdaIntegration(rm_entry))
-        sum_resource = entries.add_resource("sum")
-        sum_resource.add_method("GET", apigw.LambdaIntegration(sum_all))
-        CfnOutput(self, "ApiUrl", value=api.url)
+        entry.add_method("DELETE", apigw.LambdaIntegration(rm_entry), auth)
 
-        # example resource
-        # queue = sqs.Queue(
-        #     self, "InfrastructureQueue",
-        #     visibility_timeout=Duration.seconds(300),
-        # )
-        
+        entries.add_resource("sum").add_method(
+            "GET", apigw.LambdaIntegration(sum_all), auth
+        )
+
+        CfnOutput(self, "ApiUrl", value=api.url)
+        CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
+        CfnOutput(self, "UserPoolClientId", value=app_client.user_pool_client_id)
+        CfnOutput(self, "CognitoDomain", value=domain.domain_name)
+        CfnOutput(self, "FrontendOrigin", value=frontend_origin)

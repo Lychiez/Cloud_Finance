@@ -4,16 +4,23 @@ import boto3
 
 table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 
+
+def authenticated_user_id(event):
+    claims = event.get("requestContext", {}).get("authorizer", {}).get("claims", {})
+    user_id = claims.get("sub")
+    if not user_id:
+        raise ValueError("Missing authenticated Cognito subject")
+    return user_id
+
+
 def handler(event, context):
-    path_params = event.get("pathParameters") or {}
-    body = json.loads(event.get("body") or "{}")
-
-    user_id = body["userId"]      # Use authenticated user's identity once API authentication is added.
-    date = path_params.get("date")
-    transaction_id = path_params.get("transactionId")
-
-    if not date or not transaction_id:
-        return {"statusCode": 400, "body": "Missing date or transactionId."}
+    try:
+        user_id = authenticated_user_id(event)
+        path_params = event.get("pathParameters") or {}
+        date = path_params["date"]
+        transaction_id = path_params["transactionId"]
+    except (KeyError, ValueError):
+        return {"statusCode": 400, "body": json.dumps({"error": "Missing route parameters"})}
 
     table.delete_item(Key={
         "userId": user_id,
@@ -22,6 +29,6 @@ def handler(event, context):
 
     return {
         "statusCode": 200,
-        "headers": {"Access-Control-Allow-Origin": "*"},
+        "headers": {"Content-Type": "application/json"},
         "body": json.dumps({"message": "Entry removed."}),
     }
