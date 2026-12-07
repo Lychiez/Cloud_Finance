@@ -1,16 +1,25 @@
+import json
+
 from aws_cdk import (
     CfnOutput,
-    CfnParameter,
     Duration,
-    Fn,
     RemovalPolicy,
     Stack,
     aws_apigateway as apigw,
+    aws_cloudfront as cloudfront,
+    aws_cloudfront_origins as origins,
     aws_cognito as cognito,
     aws_dynamodb as dynamodb,
+    aws_iam as iam,
     aws_lambda as _lambda,
+    aws_logs as logs,
+    aws_s3 as s3,
+    aws_s3_deployment as s3deploy,
 )
 from constructs import Construct
+
+LAMBDA_CODE_DIR = "../backend/lambdas"
+FRONTEND_DIR = "../frontend"
 
 
 class InfrastructureStack(Stack):
@@ -18,28 +27,51 @@ class InfrastructureStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        frontend_origin_parameter = CfnParameter(
-            self,
-            "FrontendOrigin",
-            type="String",
-            default="http://localhost:8000",
-            description="Frontend origin without a trailing slash; pass the deployed HTTPS origin for production.",
+        # ---------------------------------------------------------------
+        # Website hosting: private S3 bucket served only through CloudFront
+        # ---------------------------------------------------------------
+        site_bucket = s3.Bucket(
+            self, "WebsiteBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            removal_policy=RemovalPolicy.DESTROY,
+            auto_delete_objects=True,  # empties the bucket so cdk destroy can delete it
         )
-        frontend_origin = frontend_origin_parameter.value_as_string
-        callback_url = Fn.join("", [frontend_origin, "/"])
 
+        distribution = cloudfront.Distribution(
+            self, "WebsiteDistribution",
+            default_root_object="index.html",
+            default_behavior=cloudfront.BehaviorOptions(
+                origin=origins.S3BucketOrigin.with_origin_access_control(site_bucket),
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                cache_policy=cloudfront.CachePolicy.CACHING_OPTIMIZED,
+            ),
+            price_class=cloudfront.PriceClass.PRICE_CLASS_100,
+        )
+
+        frontend_origin = f"https://{distribution.distribution_domain_name}"
+        callback_url = f"{frontend_origin}/"
+
+        # ---------------------------------------------------------------
+        # Data
+        # ---------------------------------------------------------------
         self.table = dynamodb.Table(
             self, "TransactionsTable",
             partition_key=dynamodb.Attribute(name="userId", type=dynamodb.AttributeType.STRING),
-            sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),  # "date#transactionId"
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.RETAIN,
+            removal_policy=RemovalPolicy.DESTROY,  # cdk destroy removes it (rubric requirement)
         )
 
+        # ---------------------------------------------------------------
+        # Authentication
+        # ---------------------------------------------------------------
         user_pool = cognito.UserPool(
             self, "CloudFinanceUserPool",
             self_sign_up_enabled=True,
             sign_in_aliases=cognito.SignInAliases(email=True),
+            auto_verify=cognito.AutoVerifiedAttrs(email=True),
             standard_attributes=cognito.StandardAttributes(
                 email=cognito.StandardAttribute(required=True, mutable=True)
             ),
@@ -50,13 +82,14 @@ class InfrastructureStack(Stack):
                 require_digits=True,
                 require_symbols=True,
             ),
+            account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
+            removal_policy=RemovalPolicy.DESTROY,
         )
 
-        domain = user_pool.add_domain(
+        domain_prefix = f"cloud-finance-{self.account}"
+        user_pool.add_domain(
             "CloudFinanceDomain",
-            cognito_domain=cognito.CognitoDomainOptions(
-                domain_prefix=f"cloud-finance-{self.account.lower()}"
-            ),
+            cognito_domain=cognito.CognitoDomainOptions(domain_prefix=domain_prefix),
         )
 
         app_client = user_pool.add_client(
@@ -72,95 +105,127 @@ class InfrastructureStack(Stack):
             prevent_user_existence_errors=True,
         )
 
+        # ---------------------------------------------------------------
+        # Lambda functions: one role per function, granted only the
+        # DynamoDB actions that function performs, plus writing to its
+        # own log group. No AWS managed policies.
+        # ---------------------------------------------------------------
         common_environment = {
             "TABLE_NAME": self.table.table_name,
             "FRONTEND_ORIGIN": frontend_origin,
         }
 
-        hello_fn = _lambda.Function(
-            self, "HelloFunction",
-            runtime=_lambda.Runtime.PYTHON_3_12,
-            handler="hello.handler",
-            code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment=common_environment,
-            timeout=Duration.seconds(10),
-        )
-        self.table.grant_read_write_data(hello_fn)
+        def make_function(construct_id: str, handler: str, table_actions: list[str]) -> _lambda.Function:
+            log_group = logs.LogGroup(
+                self, f"{construct_id}Logs",
+                retention=logs.RetentionDays.ONE_WEEK,
+                removal_policy=RemovalPolicy.DESTROY,
+            )
+            role = iam.Role(
+                self, f"{construct_id}Role",
+                assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"),
+            )
+            log_group.grant_write(role)
+            if table_actions:
+                role.add_to_policy(iam.PolicyStatement(
+                    actions=table_actions,
+                    resources=[self.table.table_arn],
+                ))
+            return _lambda.Function(
+                self, construct_id,
+                runtime=_lambda.Runtime.PYTHON_3_12,
+                handler=handler,
+                code=_lambda.Code.from_asset(LAMBDA_CODE_DIR),
+                environment=common_environment,
+                timeout=Duration.seconds(10),
+                role=role,
+                log_group=log_group,
+            )
 
-        add_entry = _lambda.Function(
-            self, "AddEntryFunction",
-            runtime=_lambda.Runtime.PYTHON_3_12,
-            handler="add_entry.handler",
-            code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment=common_environment,
-            timeout=Duration.seconds(10),
-        )
-        self.table.grant_write_data(add_entry)
+        hello_fn = make_function("HelloFunction", "hello.handler", [])
+        add_entry = make_function("AddEntryFunction", "add_entry.handler", ["dynamodb:PutItem"])
+        rm_entry = make_function("RemoveEntryFunction", "rm_entry.handler", ["dynamodb:DeleteItem"])
+        sum_all = make_function("SumAllFunction", "sum_all.handler", ["dynamodb:Query"])
+        get_entries = make_function("GetEntriesFunction", "get_entries.handler", ["dynamodb:Query"])
 
-        rm_entry = _lambda.Function(
-            self, "RemoveEntryFunction",
-            runtime=_lambda.Runtime.PYTHON_3_12,
-            handler="rm_entry.handler",
-            code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment=common_environment,
-            timeout=Duration.seconds(10),
-        )
-        self.table.grant_write_data(rm_entry)
-
-        sum_all = _lambda.Function(
-            self, "SumAllFunction",
-            runtime=_lambda.Runtime.PYTHON_3_12,
-            handler="sum_all.handler",
-            code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment=common_environment,
-            timeout=Duration.seconds(10),
-        )
-        self.table.grant_read_data(sum_all)
-
-        get_entries = _lambda.Function(
-            self, "GetEntriesFunction",
-            runtime=_lambda.Runtime.PYTHON_3_12,
-            handler="get_entries.handler",
-            code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment=common_environment,
-            timeout=Duration.seconds(10),
-        )
-        self.table.grant_read_data(get_entries)
-
+        # ---------------------------------------------------------------
+        # API Gateway
+        # ---------------------------------------------------------------
         api = apigw.RestApi(
             self, "FinanceApi",
             default_cors_preflight_options=apigw.CorsOptions(
                 allow_origins=[frontend_origin],
-                allow_methods=apigw.Cors.ALL_METHODS,
+                allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
                 allow_headers=["Authorization", "Content-Type"],
             ),
         )
+
+        # Errors produced by API Gateway itself (e.g. 401 from the Cognito
+        # authorizer) need CORS headers too, or the browser hides the status
+        # and the frontend cannot detect an expired session.
+        cors_error_headers = {
+            "Access-Control-Allow-Origin": f"'{frontend_origin}'",
+            "Access-Control-Allow-Headers": "'Authorization,Content-Type'",
+        }
+        api.add_gateway_response("Default4xx", type=apigw.ResponseType.DEFAULT_4_XX,
+                                 response_headers=cors_error_headers)
+        api.add_gateway_response("Default5xx", type=apigw.ResponseType.DEFAULT_5_XX,
+                                 response_headers=cors_error_headers)
 
         authorizer = apigw.CognitoUserPoolsAuthorizer(
             self, "FinanceCognitoAuthorizer",
             cognito_user_pools=[user_pool],
         )
-        auth = apigw.MethodOptions(authorizer=authorizer)
 
-        api.root.add_resource("hello").add_method(
-            "GET", apigw.LambdaIntegration(hello_fn), auth
-        )
+        api.root.add_resource("hello").add_method("GET", apigw.LambdaIntegration(hello_fn), authorizer=authorizer)
 
         entries = api.root.add_resource("entries")
-        entries.add_method("GET", apigw.LambdaIntegration(get_entries), auth)
-        entries.add_method("POST", apigw.LambdaIntegration(add_entry), auth)
-
-        entry_date = entries.add_resource("{date}")
-        entry = entry_date.add_resource("{transactionId}")
-        entry.add_method("DELETE", apigw.LambdaIntegration(rm_entry), auth)
-
-        entries.add_resource("sum").add_method(
-            "GET", apigw.LambdaIntegration(sum_all), auth
+        entries.add_method("GET", apigw.LambdaIntegration(get_entries), authorizer=authorizer)
+        entries.add_method("POST", apigw.LambdaIntegration(add_entry), authorizer=authorizer)
+        entries.add_resource("sum").add_method("GET", apigw.LambdaIntegration(sum_all), authorizer=authorizer)
+        entries.add_resource("{date}").add_resource("{transactionId}").add_method(
+            "DELETE", apigw.LambdaIntegration(rm_entry), authorizer=authorizer
         )
 
+        # ---------------------------------------------------------------
+        # Upload the frontend, with aws-exports.js generated from the real
+        # resource values so no manual copy/paste is needed after deploy.
+        # ---------------------------------------------------------------
+        frontend_config = {
+            "apiUrl": api.url,
+            "cognitoDomain": domain_prefix,
+            "userPoolClientId": app_client.user_pool_client_id,
+            "cognitoRegion": self.region,
+        }
+        aws_exports_js = (
+            "// Generated by CDK at deploy time. Do not edit in the bucket.\n"
+            "window.CLOUD_FINANCE_CONFIG = Object.assign("
+            + json.dumps(frontend_config)
+            + ', { redirectUri: window.location.origin + "/" });\n'
+        )
+
+        s3deploy.BucketDeployment(
+            self, "DeployWebsite",
+            sources=[
+                s3deploy.Source.asset(FRONTEND_DIR, exclude=["aws-exports.js", "temp.txt"]),
+                s3deploy.Source.data("aws-exports.js", aws_exports_js),
+            ],
+            destination_bucket=site_bucket,
+            distribution=distribution,
+            distribution_paths=["/*"],
+            log_group=logs.LogGroup(
+                self, "DeployWebsiteLogs",
+                retention=logs.RetentionDays.ONE_DAY,
+                removal_policy=RemovalPolicy.DESTROY,
+            ),
+        )
+
+        # ---------------------------------------------------------------
+        # Outputs
+        # ---------------------------------------------------------------
+        CfnOutput(self, "WebsiteUrl", value=callback_url)
         CfnOutput(self, "ApiUrl", value=api.url)
         CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
         CfnOutput(self, "UserPoolClientId", value=app_client.user_pool_client_id)
-        CfnOutput(self, "CognitoDomain", value=domain.domain_name)
-        CfnOutput(self, "CognitoRegion", value=self.region)
-        CfnOutput(self, "FrontendOriginOutput", value=frontend_origin)
+        CfnOutput(self, "CognitoDomain", value=domain_prefix)
+        CfnOutput(self, "TableName", value=self.table.table_name)
