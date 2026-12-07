@@ -34,8 +34,8 @@ def test_stateful_resources_are_deleted_on_destroy(template):
 def test_app_function_roles_have_no_managed_policies(template):
     roles = template.find_resources("AWS::IAM::Role")
     app_roles = [r for logical_id, r in roles.items()
-                 if logical_id.startswith(("Hello", "AddEntry", "RemoveEntry", "SumAll", "GetEntries"))]
-    assert len(app_roles) == 5
+                 if logical_id.startswith(("AddEntry", "RemoveEntry", "SumAll", "GetEntries"))]
+    assert len(app_roles) == 4
     for role in app_roles:
         assert "ManagedPolicyArns" not in role["Properties"]
 

@@ -30,20 +30,19 @@ Browser ──HTTPS──▶ CloudFront ──(Origin Access Control)──▶ S
 All routes require the header `Authorization: <Cognito ID token>`. The user is
 taken from the token, never from the request body.
 
-| Method | Path | Lambda | Description |
+| Method | Path | Lambda (console name / file) | Description |
 |---|---|---|---|
-| `GET` | `/entries` | `get_entries.py` | List the user's entries, newest first |
-| `POST` | `/entries` | `add_entry.py` | Add an entry: `{date, transactionId, amount, description, category}` |
-| `DELETE` | `/entries/{date}/{transactionId}` | `rm_entry.py` | Delete one entry |
-| `GET` | `/entries/sum` | `sum_all.py` | Total of all the user's entries, in cents |
-| `GET` | `/hello` | `hello.py` | Connectivity test |
+| `GET` | `/entries` | `CloudFinance-ListTransactions` / `get_entries.py` | List the user's entries, newest first |
+| `POST` | `/entries` | `CloudFinance-AddTransaction` / `add_entry.py` | Add an entry: `{date, transactionId, amount, description, category}` |
+| `DELETE` | `/entries/{date}/{transactionId}` | `CloudFinance-DeleteTransaction` / `rm_entry.py` | Delete one entry |
+| `GET` | `/entries/sum` | `CloudFinance-GetTotalBalance` / `sum_all.py` | Total of all the user's entries, in cents |
 
 ### Security / least privilege
 
 - Each Lambda has its **own IAM role** with no AWS managed policies. It may only
   write to its own CloudWatch log group, plus exactly the DynamoDB action it
   needs on this one table: `add_entry` → `PutItem`, `rm_entry` → `DeleteItem`,
-  `get_entries` / `sum_all` → `Query`, `hello` → none.
+  `get_entries` / `sum_all` → `Query`.
 - The S3 bucket blocks all public access, requires TLS and is readable only by
   this CloudFront distribution (Origin Access Control).
 - The frontend never holds AWS credentials; it only holds the user's short-lived

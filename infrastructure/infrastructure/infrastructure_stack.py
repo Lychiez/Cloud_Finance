@@ -1,4 +1,3 @@
-# CLAUDE-REVIEW: this whole file was reworked; each changed section below is marked.
 import json
 
 from aws_cdk import (
@@ -29,7 +28,6 @@ class InfrastructureStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        # CLAUDE-REVIEW: NEW - S3 bucket + CloudFront distribution for the website (was made by hand in the console)
         # ---------------------------------------------------------------
         # Website hosting: private S3 bucket served only through CloudFront
         # ---------------------------------------------------------------
@@ -53,7 +51,6 @@ class InfrastructureStack(Stack):
             price_class=cloudfront.PriceClass.PRICE_CLASS_100,
         )
 
-        # CLAUDE-REVIEW: replaces the FrontendOrigin CfnParameter (defaulted to localhost); now the real CloudFront URL
         frontend_origin = f"https://{distribution.distribution_domain_name}"
         callback_url = f"{frontend_origin}/"
 
@@ -65,7 +62,7 @@ class InfrastructureStack(Stack):
             partition_key=dynamodb.Attribute(name="userId", type=dynamodb.AttributeType.STRING),
             sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),  # "date#transactionId"
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,  # CLAUDE-REVIEW: was RETAIN; cdk destroy must remove it
+            removal_policy=RemovalPolicy.DESTROY,
         )
 
         # ---------------------------------------------------------------
@@ -75,7 +72,6 @@ class InfrastructureStack(Stack):
             self, "CloudFinanceUserPool",
             self_sign_up_enabled=True,
             sign_in_aliases=cognito.SignInAliases(email=True),
-            # CLAUDE-REVIEW: added auto_verify, account_recovery and removal_policy=DESTROY
             auto_verify=cognito.AutoVerifiedAttrs(email=True),
             standard_attributes=cognito.StandardAttributes(
                 email=cognito.StandardAttribute(required=True, mutable=True)
@@ -91,7 +87,7 @@ class InfrastructureStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
         )
 
-        domain_prefix = f"cloud-finance-{self.account}"  # CLAUDE-REVIEW: removed .lower(), which broke the CDK token
+        domain_prefix = f"cloud-finance-{self.account}"
         user_pool.add_domain(
             "CloudFinanceDomain",
             cognito_domain=cognito.CognitoDomainOptions(domain_prefix=domain_prefix),
@@ -110,7 +106,7 @@ class InfrastructureStack(Stack):
             prevent_user_existence_errors=True,
         )
 
-        # CLAUDE-REVIEW: NEW - per-function IAM role + log group (replaces table.grant_* calls)
+        # Per-function IAM role + log group (replaces table.grant_* calls)
         # ---------------------------------------------------------------
         # Lambda functions: one role per function, granted only the
         # DynamoDB actions that function performs, plus writing to its
@@ -121,12 +117,11 @@ class InfrastructureStack(Stack):
             "FRONTEND_ORIGIN": frontend_origin,
         }
 
-        # CLAUDE-NAMES: added function_name parameter -> fixed Lambda + log group names in the console
         def make_function(construct_id: str, function_name: str, handler: str,
                           table_actions: list[str]) -> _lambda.Function:
             log_group = logs.LogGroup(
                 self, f"{construct_id}Logs",
-                log_group_name=f"/aws/lambda/{function_name}",  # CLAUDE-NAMES
+                log_group_name=f"/aws/lambda/{function_name}",
                 retention=logs.RetentionDays.ONE_WEEK,
                 removal_policy=RemovalPolicy.DESTROY,
             )
@@ -135,14 +130,13 @@ class InfrastructureStack(Stack):
                 assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"),
             )
             log_group.grant_write(role)
-            if table_actions:
-                role.add_to_policy(iam.PolicyStatement(
-                    actions=table_actions,
-                    resources=[self.table.table_arn],
-                ))
+            role.add_to_policy(iam.PolicyStatement(
+                actions=table_actions,
+                resources=[self.table.table_arn],
+            ))
             return _lambda.Function(
                 self, construct_id,
-                function_name=function_name,  # CLAUDE-NAMES
+                function_name=function_name,
                 runtime=_lambda.Runtime.PYTHON_3_12,
                 handler=handler,
                 code=_lambda.Code.from_asset(LAMBDA_CODE_DIR),
@@ -152,16 +146,14 @@ class InfrastructureStack(Stack):
                 log_group=log_group,
             )
 
-        # CLAUDE-NAMES: Lambda names as they appear in the console
-        hello_fn = make_function("HelloFunction", "cloud-finance-hello", "hello.handler", [])
-        add_entry = make_function("AddEntryFunction", "cloud-finance-add-entry", "add_entry.handler",
-                                  ["dynamodb:PutItem"])
-        rm_entry = make_function("RemoveEntryFunction", "cloud-finance-remove-entry", "rm_entry.handler",
-                                 ["dynamodb:DeleteItem"])
-        sum_all = make_function("SumAllFunction", "cloud-finance-sum-all", "sum_all.handler",
-                                ["dynamodb:Query"])
-        get_entries = make_function("GetEntriesFunction", "cloud-finance-get-entries", "get_entries.handler",
-                                    ["dynamodb:Query"])
+        add_entry = make_function("AddEntryFunction", "CloudFinance-AddTransaction",
+                                  "add_entry.handler", ["dynamodb:PutItem"])
+        rm_entry = make_function("RemoveEntryFunction", "CloudFinance-DeleteTransaction",
+                                 "rm_entry.handler", ["dynamodb:DeleteItem"])
+        get_entries = make_function("GetEntriesFunction", "CloudFinance-ListTransactions",
+                                    "get_entries.handler", ["dynamodb:Query"])
+        sum_all = make_function("SumAllFunction", "CloudFinance-GetTotalBalance",
+                                "sum_all.handler", ["dynamodb:Query"])
 
         # ---------------------------------------------------------------
         # API Gateway
@@ -170,12 +162,12 @@ class InfrastructureStack(Stack):
             self, "FinanceApi",
             default_cors_preflight_options=apigw.CorsOptions(
                 allow_origins=[frontend_origin],
-                allow_methods=["GET", "POST", "DELETE", "OPTIONS"],  # CLAUDE-REVIEW: was ALL_METHODS
+                allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
                 allow_headers=["Authorization", "Content-Type"],
             ),
         )
 
-        # CLAUDE-REVIEW: NEW - CORS headers on API Gateway's own error responses
+        # CORS headers on API Gateway's own error responses
         # Errors produced by API Gateway itself (e.g. 401 from the Cognito
         # authorizer) need CORS headers too, or the browser hides the status
         # and the frontend cannot detect an expired session.
@@ -193,9 +185,6 @@ class InfrastructureStack(Stack):
             cognito_user_pools=[user_pool],
         )
 
-        # CLAUDE-REVIEW: authorizer passed as keyword (main uses authorization_type + authorizer; same result)
-        api.root.add_resource("hello").add_method("GET", apigw.LambdaIntegration(hello_fn), authorizer=authorizer)
-
         entries = api.root.add_resource("entries")
         entries.add_method("GET", apigw.LambdaIntegration(get_entries), authorizer=authorizer)
         entries.add_method("POST", apigw.LambdaIntegration(add_entry), authorizer=authorizer)
@@ -204,7 +193,6 @@ class InfrastructureStack(Stack):
             "DELETE", apigw.LambdaIntegration(rm_entry), authorizer=authorizer
         )
 
-        # CLAUDE-REVIEW: NEW - uploads frontend/ and generates aws-exports.js (replaces the manual S3 sync)
         # ---------------------------------------------------------------
         # Upload the frontend, with aws-exports.js generated from the real
         # resource values so no manual copy/paste is needed after deploy.
@@ -238,16 +226,14 @@ class InfrastructureStack(Stack):
             ),
         )
 
-        # CLAUDE-REVIEW: new CloudWatch dashboard (bonus credit: metrics + dashboards)
         # ---------------------------------------------------------------
         # CloudWatch dashboard: traffic, errors and latency for every layer
         # ---------------------------------------------------------------
         functions = {
-            "AddEntry": add_entry,
-            "RemoveEntry": rm_entry,
-            "GetEntries": get_entries,
-            "SumAll": sum_all,
-            "Hello": hello_fn,
+            "AddTransaction": add_entry,
+            "DeleteTransaction": rm_entry,
+            "ListTransactions": get_entries,
+            "GetTotalBalance": sum_all,
         }
         five_min = Duration.minutes(5)
         table_operations = [dynamodb.Operation.PUT_ITEM, dynamodb.Operation.QUERY, dynamodb.Operation.DELETE_ITEM]
@@ -275,7 +261,7 @@ class InfrastructureStack(Stack):
 
         dashboard = cloudwatch.Dashboard(
             self, "FinanceDashboard",
-            dashboard_name="CloudFinance-Dashboard",  # CLAUDE-NAMES: dashboard name in CloudWatch
+            dashboard_name="CloudFinance-Dashboard",
             default_interval=Duration.hours(3),
         )
         dashboard.add_widgets(
@@ -360,11 +346,10 @@ class InfrastructureStack(Stack):
         # Outputs
         # ---------------------------------------------------------------
         CfnOutput(
-            self, "DashboardUrl",  # CLAUDE-REVIEW: new output linking to the dashboard
+            self, "DashboardUrl",
             value=f"https://{self.region}.console.aws.amazon.com/cloudwatch/home"
                   f"?region={self.region}#dashboards:name={dashboard.dashboard_name}",
         )
-        # CLAUDE-REVIEW: outputs changed: added WebsiteUrl, TableName; removed CognitoRegion, FrontendOriginOutput
         CfnOutput(self, "WebsiteUrl", value=callback_url)
         CfnOutput(self, "ApiUrl", value=api.url)
         CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
