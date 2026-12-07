@@ -140,22 +140,42 @@ class InfrastructureStack(Stack):
             self, "FinanceCognitoAuthorizer",
             cognito_user_pools=[user_pool],
         )
-        auth = apigw.MethodOptions(authorizer=authorizer)
 
         api.root.add_resource("hello").add_method(
-            "GET", apigw.LambdaIntegration(hello_fn), options=auth
+            "GET",
+            apigw.LambdaIntegration(hello_fn),
+            authorization_type=apigw.AuthorizationType.COGNITO,
+            authorizer=authorizer,
         )
 
         entries = api.root.add_resource("entries")
-        entries.add_method("GET", apigw.LambdaIntegration(get_entries), options=auth)
-        entries.add_method("POST", apigw.LambdaIntegration(add_entry), options=auth)
+        entries.add_method(
+            "GET",
+            apigw.LambdaIntegration(get_entries),
+            authorization_type=apigw.AuthorizationType.COGNITO,
+            authorizer=authorizer,
+        )
+        entries.add_method(
+            "POST",
+            apigw.LambdaIntegration(add_entry),
+            authorization_type=apigw.AuthorizationType.COGNITO,
+            authorizer=authorizer,
+        )
 
         entry_date = entries.add_resource("{date}")
         entry = entry_date.add_resource("{transactionId}")
-        entry.add_method("DELETE", apigw.LambdaIntegration(rm_entry), options=auth)
+        entry.add_method(
+            "DELETE",
+            apigw.LambdaIntegration(rm_entry),
+            authorization_type=apigw.AuthorizationType.COGNITO,
+            authorizer=authorizer,
+        )
 
         entries.add_resource("sum").add_method(
-            "GET", apigw.LambdaIntegration(sum_all), options=auth
+            "GET",
+            apigw.LambdaIntegration(sum_all),
+            authorization_type=apigw.AuthorizationType.COGNITO,
+            authorizer=authorizer,
         )
 
         CfnOutput(self, "ApiUrl", value=api.url)
