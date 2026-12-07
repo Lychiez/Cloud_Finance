@@ -1,6 +1,8 @@
 from aws_cdk import (
     CfnOutput,
+    CfnParameter,
     Duration,
+    Fn,
     RemovalPolicy,
     Stack,
     aws_apigateway as apigw,
@@ -16,7 +18,15 @@ class InfrastructureStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        frontend_origin = "https://d2j8q40q7b0t1m.cloudfront.net"
+        frontend_origin_parameter = CfnParameter(
+            self,
+            "FrontendOrigin",
+            type="String",
+            default="http://localhost:8000",
+            description="Frontend origin without a trailing slash; pass the deployed HTTPS origin for production.",
+        )
+        frontend_origin = frontend_origin_parameter.value_as_string
+        callback_url = Fn.join("", [frontend_origin, "/"])
 
         self.table = dynamodb.Table(
             self, "TransactionsTable",
@@ -56,18 +66,23 @@ class InfrastructureStack(Stack):
             o_auth=cognito.OAuthSettings(
                 flows=cognito.OAuthFlows(authorization_code_grant=True),
                 scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
-                callback_urls=[frontend_origin, f"{frontend_origin}/"],
-                logout_urls=[frontend_origin, f"{frontend_origin}/"],
+                callback_urls=[callback_url],
+                logout_urls=[callback_url],
             ),
             prevent_user_existence_errors=True,
         )
+
+        common_environment = {
+            "TABLE_NAME": self.table.table_name,
+            "FRONTEND_ORIGIN": frontend_origin,
+        }
 
         hello_fn = _lambda.Function(
             self, "HelloFunction",
             runtime=_lambda.Runtime.PYTHON_3_12,
             handler="hello.handler",
             code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment={"TABLE_NAME": self.table.table_name},
+            environment=common_environment,
             timeout=Duration.seconds(10),
         )
         self.table.grant_read_write_data(hello_fn)
@@ -77,7 +92,7 @@ class InfrastructureStack(Stack):
             runtime=_lambda.Runtime.PYTHON_3_12,
             handler="add_entry.handler",
             code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment={"TABLE_NAME": self.table.table_name},
+            environment=common_environment,
             timeout=Duration.seconds(10),
         )
         self.table.grant_write_data(add_entry)
@@ -87,7 +102,7 @@ class InfrastructureStack(Stack):
             runtime=_lambda.Runtime.PYTHON_3_12,
             handler="rm_entry.handler",
             code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment={"TABLE_NAME": self.table.table_name},
+            environment=common_environment,
             timeout=Duration.seconds(10),
         )
         self.table.grant_write_data(rm_entry)
@@ -97,7 +112,7 @@ class InfrastructureStack(Stack):
             runtime=_lambda.Runtime.PYTHON_3_12,
             handler="sum_all.handler",
             code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment={"TABLE_NAME": self.table.table_name},
+            environment=common_environment,
             timeout=Duration.seconds(10),
         )
         self.table.grant_read_data(sum_all)
@@ -107,7 +122,7 @@ class InfrastructureStack(Stack):
             runtime=_lambda.Runtime.PYTHON_3_12,
             handler="get_entries.handler",
             code=_lambda.Code.from_asset("../backend/lambdas"),
-            environment={"TABLE_NAME": self.table.table_name},
+            environment=common_environment,
             timeout=Duration.seconds(10),
         )
         self.table.grant_read_data(get_entries)
@@ -147,4 +162,5 @@ class InfrastructureStack(Stack):
         CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
         CfnOutput(self, "UserPoolClientId", value=app_client.user_pool_client_id)
         CfnOutput(self, "CognitoDomain", value=domain.domain_name)
-        CfnOutput(self, "FrontendOrigin", value=frontend_origin)
+        CfnOutput(self, "CognitoRegion", value=self.region)
+        CfnOutput(self, "FrontendOriginOutput", value=frontend_origin)

@@ -4,173 +4,115 @@ body {
     color: #1f2937;
 }
 
+.account-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 0.75rem 1.5rem;
+    background: #f1f5f9;
+}
+
+.account-bar p { margin: 0; }
+.account-bar button, .delete-entry {
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    cursor: pointer;
+}
+
+.app-message {
+    min-height: 1.25rem;
+    margin: 0.75rem 1.5rem;
+    text-align: center;
+}
+.app-message.error { color: #b91c1c; }
+
 .spending-summary {
     padding: 1.5rem 1.5rem 0;
     text-align: center;
 }
-
-.spending-summary h1 { /* Top Spending */
-    margin: 0;
-    font-size: 2.75rem;
-}
-
+.spending-summary h1 { margin: 0; font-size: 2.75rem; }
 #total-spending-amount {
     margin: 0.75rem 0 0;
     font-size: 2.5rem;
     font-weight: bold;
 }
 
-.spending-form {
-    max-width: 42rem;
-    margin: 0 auto;
-}
-
-.field-label {
-    display: block;
-    margin-bottom: 0.5rem;
-    line-height: 1.25rem;
-}
-
+.spending-form { max-width: 42rem; margin: 0 auto; }
+.field-label { display: block; margin-bottom: 0.5rem; line-height: 1.25rem; }
 .spending-form-controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 9rem auto;
     align-items: end;
     gap: 0.5rem;
 }
-
-.transaction-field {
-    min-width: 0;
-}
-
-.transaction-inputs {
-    display: flex;
-    gap: 0.5rem;
-}
-
-.category-field {
-    min-width: 0;
-}
-
+.transaction-field, .category-field { min-width: 0; }
+.transaction-inputs { display: flex; gap: 0.5rem; }
 .category-field select {
     box-sizing: border-box;
     width: 100%;
     font: inherit;
 }
-
 .spending-form input {
     box-sizing: border-box;
     min-width: 0;
     font: inherit;
 }
-
-.spending-form input,
-.category-field select,
-.spending-form button {
+.spending-form input, .category-field select, .spending-form button {
     height: 2.75rem;
     padding: 0.5rem;
 }
-
-#spending-input {
-    flex: 1 1 7rem;
-}
-
-#description-input {
-    flex: 2 1 12rem;
-}
-
-.spending-form button {
-    padding-inline: 1rem;
-    font: inherit;
-    cursor: pointer;
-}
+#spending-input { flex: 1 1 7rem; }
+#description-input { flex: 2 1 12rem; }
+.spending-form button { padding-inline: 1rem; font: inherit; cursor: pointer; }
 
 @media (max-width: 34rem) {
-    .spending-form-controls {
-        grid-template-columns: minmax(0, 1fr) minmax(6rem, 8rem);
-    }
-
-    #spending-input {
-        flex-basis: 5rem;
-    }
-
-    #description-input {
-        flex-basis: 8rem;
-    }
-
-    .spending-form button {
-        grid-column: 2;
-        justify-self: end;
-    }
+    .spending-form-controls { grid-template-columns: minmax(0, 1fr) minmax(6rem, 8rem); }
+    #spending-input { flex-basis: 5rem; }
+    #description-input { flex-basis: 8rem; }
+    .spending-form button { grid-column: 2; justify-self: end; }
 }
 
 .spending-entries {
-    max-width: 22rem;
+    max-width: 32rem;
     margin: 1rem auto 0;
     padding: 1rem;
     border: 1px solid #cbd5e1;
     border-radius: 0.5rem;
     text-align: left;
 }
-
-.spending-entries h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
-}
-
-.spending-entries ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
+.spending-entries h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+.spending-entries ul { margin: 0; padding: 0; list-style: none; }
 .spending-entry {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #e2e8f0;
 }
+.entry-description { overflow-wrap: anywhere; }
+.entry-amount { text-align: right; white-space: nowrap; }
+.delete-entry { padding: 0.3rem 0.5rem; font-size: 0.85rem; }
 
-.entry-description {
-    overflow-wrap: anywhere;
-}
-
-.entry-amount {
-    text-align: right;
-    white-space: nowrap;
-}
-
-.top-summary {
-    padding: 0 1.5rem;
-    text-align: left;
-}
-
-.top-summary h2 { /* Top Three Spending Categories */
-    margin: 1rem 0 0.25rem;
-    font-size: 2rem;
-}
-
-.paragraph-row { /* This is the 1. 2. 3. */
+.top-summary { padding: 0 1.5rem; text-align: left; }
+.top-summary h2 { margin: 1rem 0 0.25rem; font-size: 2rem; }
+.paragraph-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    font-size: 1.75rem;
     gap: 1rem;
+    font-size: 1.25rem;
 }
+.paragraph-row p { margin: 0; }
+.paragraph-row p:nth-child(2) { text-align: center; }
+.paragraph-row p:nth-child(3) { text-align: right; }
+.negative-entry { color: green; }
+main { padding: 1.5rem 1.5rem 4rem; }
 
-.paragraph-row p {
-    margin: 0;
-}
-
-.paragraph-row p:nth-child(2) {
-    text-align: center;
-}
-
-.paragraph-row p:nth-child(3) {
-    text-align: right;
-}
-
-.negative-entry{
-    color: green;
-}
-
-main {
-    padding: 1.5rem 1.5rem 4rem;
+@media (max-width: 34rem) {
+    .account-bar { padding-inline: 0.75rem; }
+    .spending-entry { grid-template-columns: minmax(0, 1fr) auto; }
+    .delete-entry { grid-column: 2; }
+    .paragraph-row { grid-template-columns: 1fr; font-size: 1.1rem; }
+    .paragraph-row p:nth-child(n) { text-align: left; }
 }

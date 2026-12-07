@@ -1,8 +1,23 @@
 import json
 import os
+from datetime import date
 import boto3
 
+
 table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "null")
+
+
+def response(status_code, body):
+    return {
+        "statusCode": status_code,
+        "headers": {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": FRONTEND_ORIGIN,
+            "Vary": "Origin",
+        },
+        "body": json.dumps(body),
+    }
 
 
 def authenticated_user_id(event):
@@ -17,18 +32,16 @@ def handler(event, context):
     try:
         user_id = authenticated_user_id(event)
         path_params = event.get("pathParameters") or {}
-        date = path_params["date"]
+        date_value = path_params["date"]
+        date.fromisoformat(date_value)
         transaction_id = path_params["transactionId"]
-    except (KeyError, ValueError):
-        return {"statusCode": 400, "body": json.dumps({"error": "Missing route parameters"})}
+        if not transaction_id or len(transaction_id) > 100 or "#" in transaction_id:
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        return response(400, {"error": "Invalid route parameters"})
 
     table.delete_item(Key={
         "userId": user_id,
-        "sk": f"{date}#{transaction_id}",
+        "sk": f"{date_value}#{transaction_id}",
     })
-
-    return {
-        "statusCode": 200,
-        "headers": {"Content-Type": "application/json"},
-        "body": json.dumps({"message": "Entry removed."}),
-    }
+    return response(200, {"message": "Entry removed."})

@@ -1,3 +1,4 @@
+const config = window.CLOUD_FINANCE_CONFIG || {};
 const spendingForm = document.getElementById('spending-form');
 const descriptionInput = document.getElementById('description-input');
 const spendingInput = document.getElementById('spending-input');
@@ -5,57 +6,283 @@ const categorySelect = document.getElementById('category-select');
 const spendingList = document.getElementById('spending-list');
 const totalSpendingAmount = document.getElementById('total-spending-amount');
 const topCategories = document.getElementById('top-categories');
-const currency = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-});
+const authStatus = document.getElementById('auth-status');
+const signInButton = document.getElementById('sign-in-button');
+const signOutButton = document.getElementById('sign-out-button');
+const financeApp = document.getElementById('finance-app');
+const appMessage = document.getElementById('app-message');
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const TOKEN_KEY = 'cloudFinanceTokens';
+const VERIFIER_KEY = 'cloudFinancePkceVerifier';
+const STATE_KEY = 'cloudFinanceOAuthState';
+let entries = [];
+let tokens = null;
 
-let totalCents = 0;
-const categoryTotals = new Map();
-
-function updateTopCategories() {
-    const topThree = [...categoryTotals.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 3);
-
-    topCategories.replaceChildren(...topThree.map(([category, cents], index) => {
-        const item = document.createElement('p');
-        item.textContent = `${index + 1}. ${category}: ${currency.format(cents / 100)}`;
-        return item;
-    }));
+function showMessage(message, isError = false) {
+    appMessage.textContent = message;
+    appMessage.classList.toggle('error', isError);
 }
 
-spendingForm.addEventListener('submit', (event) => {
-    event.preventDefault();
+function configIsReady() {
+    return Boolean(config.apiUrl && config.cognitoDomain && config.userPoolClientId && config.cognitoRegion);
+}
 
-    const description = descriptionInput.value.trim();
-    const amountCents = Math.round(Number(spendingInput.value) * 100);
-    const category = categorySelect.value;
-    if (!description || !category || !Number.isSafeInteger(amountCents) || amountCents === 0) return;
+function redirectUri() {
+    return config.redirectUri || `${window.location.origin}/`;
+}
 
-    document.getElementById('spending-empty')?.remove();
+function cognitoBaseUrl() {
+    const domain = String(config.cognitoDomain || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+    return `https://${domain}.auth.${config.cognitoRegion}.amazoncognito.com`;
+}
 
-    const item = document.createElement('li');
-    item.className = 'spending-entry';
+function randomString(length = 64) {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+    const bytes = crypto.getRandomValues(new Uint8Array(length));
+    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
+}
 
-    const descriptionText = document.createElement('span');
-    descriptionText.className = 'entry-description';
-    descriptionText.textContent = description;
+async function sha256Base64Url(value) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+    return btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
-    const amountText = document.createElement('span');
-    amountText.className = 'entry-amount';
-    amountText.textContent = currency.format(amountCents / 100);
-    amountText.classList.toggle('negative-entry', amountCents < 0);
+async function beginSignIn() {
+    if (!configIsReady()) {
+        showMessage('Authentication is not configured yet. Fill in frontend/aws-exports.js with the CDK outputs.', true);
+        return;
+    }
+    const verifier = randomString(64);
+    const state = randomString(32);
+    sessionStorage.setItem(VERIFIER_KEY, verifier);
+    sessionStorage.setItem(STATE_KEY, state);
+    const challenge = await sha256Base64Url(verifier);
+    const url = new URL(`${cognitoBaseUrl()}/oauth2/authorize`);
+    url.search = new URLSearchParams({
+        client_id: config.userPoolClientId,
+        response_type: 'code',
+        scope: 'openid email profile',
+        redirect_uri: redirectUri(),
+        code_challenge_method: 'S256',
+        code_challenge: challenge,
+        state,
+    });
+    window.location.assign(url);
+}
 
-    item.append(descriptionText, amountText);
-    spendingList.prepend(item);
+async function exchangeCode(code, returnedState) {
+    const expectedState = sessionStorage.getItem(STATE_KEY);
+    const verifier = sessionStorage.getItem(VERIFIER_KEY);
+    sessionStorage.removeItem(STATE_KEY);
+    sessionStorage.removeItem(VERIFIER_KEY);
+    if (!expectedState || returnedState !== expectedState || !verifier) {
+        throw new Error('Sign-in state check failed. Please try signing in again.');
+    }
+    const response = await fetch(`${cognitoBaseUrl()}/oauth2/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            client_id: config.userPoolClientId,
+            code,
+            redirect_uri: redirectUri(),
+            code_verifier: verifier,
+        }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.id_token) {
+        throw new Error(result.error_description || result.error || 'Could not complete sign-in.');
+    }
+    tokens = result;
+    sessionStorage.setItem(TOKEN_KEY, JSON.stringify(result));
+    window.history.replaceState({}, document.title, redirectUri());
+}
 
-    totalCents += amountCents;
+function readStoredTokens() {
+    try {
+        const stored = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null');
+        if (stored?.id_token && stored.expires_in) {
+            const expiresAt = Number(stored.issued_at || 0) + Number(stored.expires_in) * 1000;
+            if (expiresAt > Date.now()) return stored;
+        }
+    } catch { /* discard invalid session data */ }
+    sessionStorage.removeItem(TOKEN_KEY);
+    return null;
+}
+
+function signedOut(message = '') {
+    tokens = null;
+    entries = [];
+    sessionStorage.removeItem(TOKEN_KEY);
+    financeApp.hidden = true;
+    signInButton.hidden = false;
+    signOutButton.hidden = true;
+    authStatus.textContent = 'You are signed out.';
+    totalSpendingAmount.textContent = currency.format(0);
+    spendingList.replaceChildren();
+    const empty = document.createElement('li');
+    empty.id = 'spending-empty';
+    empty.textContent = 'No amounts entered yet.';
+    spendingList.append(empty);
+    topCategories.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'No Records' }));
+    if (message) showMessage(message);
+}
+
+function signedIn() {
+    financeApp.hidden = false;
+    signInButton.hidden = true;
+    signOutButton.hidden = false;
+    authStatus.textContent = 'Signed in';
+    showMessage('');
+}
+
+async function apiRequest(path, options = {}) {
+    const base = String(config.apiUrl).replace(/\/$/, '');
+    const response = await fetch(`${base}${path}`, {
+        ...options,
+        headers: {
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            Authorization: tokens.id_token,
+            ...options.headers,
+        },
+    });
+    if (response.status === 401 || response.status === 403) {
+        signedOut('Your session expired. Please sign in again.');
+        throw new Error('Authentication expired.');
+    }
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || 'The request could not be completed.');
+    return body;
+}
+
+function renderEntries() {
+    entries.sort((a, b) => `${b.date}#${b.transactionId}`.localeCompare(`${a.date}#${a.transactionId}`));
+    let totalCents = 0;
+    const categoryTotals = new Map();
+    spendingList.replaceChildren();
+
+    for (const entry of entries) {
+        const amountCents = Number(entry.amountCents);
+        totalCents += amountCents;
+        const category = entry.category || 'Other';
+        categoryTotals.set(category, (categoryTotals.get(category) || 0) + amountCents);
+
+        const item = document.createElement('li');
+        item.className = 'spending-entry';
+        const description = document.createElement('span');
+        description.className = 'entry-description';
+        description.textContent = `${entry.description || category} · ${entry.date}`;
+        const amount = document.createElement('span');
+        amount.className = 'entry-amount';
+        amount.textContent = currency.format(amountCents / 100);
+        amount.classList.toggle('negative-entry', amountCents < 0);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'delete-entry';
+        remove.textContent = 'Delete';
+        remove.setAttribute('aria-label', `Delete ${entry.description || 'transaction'}`);
+        remove.addEventListener('click', () => deleteEntry(entry));
+        item.append(description, amount, remove);
+        spendingList.append(item);
+    }
+
+    if (!entries.length) {
+        const empty = document.createElement('li');
+        empty.id = 'spending-empty';
+        empty.textContent = 'No amounts entered yet.';
+        spendingList.append(empty);
+    }
+
     totalSpendingAmount.textContent = currency.format(totalCents / 100);
     totalSpendingAmount.classList.toggle('negative-entry', totalCents < 0);
-    categoryTotals.set(category, (categoryTotals.get(category) ?? 0) + amountCents);
-    updateTopCategories();
+    const topThree = [...categoryTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    topCategories.replaceChildren(...(topThree.length
+        ? topThree.map(([category, cents], index) => {
+            const item = document.createElement('p');
+            item.textContent = `${index + 1}. ${category}: ${currency.format(cents / 100)}`;
+            return item;
+        })
+        : [Object.assign(document.createElement('p'), { textContent: 'No Records' })]));
+}
 
-    spendingForm.reset();
-    descriptionInput.focus();
+async function loadEntries() {
+    const result = await apiRequest('/entries');
+    entries = result.entries || [];
+    renderEntries();
+}
+
+async function deleteEntry(entry) {
+    try {
+        await apiRequest(`/entries/${encodeURIComponent(entry.date)}/${encodeURIComponent(entry.transactionId)}`, { method: 'DELETE' });
+        entries = entries.filter((item) => item.date !== entry.date || item.transactionId !== entry.transactionId);
+        renderEntries();
+    } catch (error) {
+        if (error.message !== 'Authentication expired.') showMessage(error.message, true);
+    }
+}
+
+async function signOut() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(STATE_KEY);
+    sessionStorage.removeItem(VERIFIER_KEY);
+    const url = new URL(`${cognitoBaseUrl()}/logout`);
+    url.search = new URLSearchParams({ client_id: config.userPoolClientId, logout_uri: redirectUri() });
+    window.location.assign(url);
+}
+
+spendingForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const description = descriptionInput.value.trim();
+    const amount = Number(spendingInput.value);
+    const category = categorySelect.value;
+    if (!description || !category || !Number.isFinite(amount) || amount === 0) return;
+
+    const date = new Date().toISOString().slice(0, 10);
+    const entry = {
+        date,
+        transactionId: crypto.randomUUID(),
+        amount: Math.round(amount * 100) / 100,
+        description,
+        category,
+    };
+    try {
+        await apiRequest('/entries', { method: 'POST', body: JSON.stringify(entry) });
+        entries.push({ ...entry, amountCents: Math.round(entry.amount * 100) });
+        renderEntries();
+        spendingForm.reset();
+        descriptionInput.focus();
+        showMessage('Transaction saved.');
+    } catch (error) {
+        if (error.message !== 'Authentication expired.') showMessage(error.message, true);
+    }
 });
+
+signInButton.addEventListener('click', beginSignIn);
+signOutButton.addEventListener('click', signOut);
+
+(async function initialize() {
+    if (!configIsReady()) {
+        signedOut('Set the Cognito and API values in frontend/aws-exports.js before using sign-in.');
+        return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    if (params.get('error')) {
+        window.history.replaceState({}, document.title, redirectUri());
+        signedOut(params.get('error_description') || 'Sign-in was cancelled.');
+        return;
+    }
+    try {
+        if (code) await exchangeCode(code, params.get('state'));
+        tokens = readStoredTokens();
+        if (!tokens) {
+            signedOut();
+            return;
+        }
+        signedIn();
+        await loadEntries();
+    } catch (error) {
+        signedOut(error.message || 'Could not restore your sign-in.');
+    }
+})();
