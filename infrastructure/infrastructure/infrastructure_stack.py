@@ -143,19 +143,19 @@ class InfrastructureStack(Stack):
         auth = apigw.MethodOptions(authorizer=authorizer)
 
         api.root.add_resource("hello").add_method(
-            "GET", apigw.LambdaIntegration(hello_fn), auth
+            "GET", apigw.LambdaIntegration(hello_fn), options=auth
         )
 
         entries = api.root.add_resource("entries")
-        entries.add_method("GET", apigw.LambdaIntegration(get_entries), auth)
-        entries.add_method("POST", apigw.LambdaIntegration(add_entry), auth)
+        entries.add_method("GET", apigw.LambdaIntegration(get_entries), options=auth)
+        entries.add_method("POST", apigw.LambdaIntegration(add_entry), options=auth)
 
         entry_date = entries.add_resource("{date}")
         entry = entry_date.add_resource("{transactionId}")
-        entry.add_method("DELETE", apigw.LambdaIntegration(rm_entry), auth)
+        entry.add_method("DELETE", apigw.LambdaIntegration(rm_entry), options=auth)
 
         entries.add_resource("sum").add_method(
-            "GET", apigw.LambdaIntegration(sum_all), auth
+            "GET", apigw.LambdaIntegration(sum_all), options=auth
         )
 
         CfnOutput(self, "ApiUrl", value=api.url)
