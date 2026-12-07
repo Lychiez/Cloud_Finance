@@ -50,7 +50,7 @@ async function sha256Base64Url(value) {
 
 async function beginSignIn() {
     if (!configIsReady()) {
-        showMessage('Authentication is not configured. Open the site from the CloudFront WebsiteUrl output of cdk deploy.', true);
+        showMessage('Authentication is not configured. Open the site from the CloudFront WebsiteUrl output of cdk deploy.', true); // CLAUDE-REVIEW: message text
         return;
     }
     const verifier = randomString(64);
@@ -264,7 +264,7 @@ signOutButton.addEventListener('click', signOut);
 
 (async function initialize() {
     if (!configIsReady()) {
-        signedOut('Authentication is not configured. Open the site from the CloudFront WebsiteUrl output of cdk deploy.');
+        signedOut('Authentication is not configured. Open the site from the CloudFront WebsiteUrl output of cdk deploy.'); // CLAUDE-REVIEW: message text
         return;
     }
     const params = new URLSearchParams(window.location.search);

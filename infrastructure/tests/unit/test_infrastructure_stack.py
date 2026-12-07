@@ -1,3 +1,4 @@
+# CLAUDE-REVIEW: replaced the empty placeholder test with real checks of the template
 import aws_cdk as core
 import aws_cdk.assertions as assertions
 import pytest
@@ -71,3 +72,8 @@ def test_every_api_method_except_preflight_requires_cognito(template):
         if props["HttpMethod"] == "OPTIONS":
             continue
         assert props["AuthorizationType"] == "COGNITO_USER_POOLS"
+
+
+# CLAUDE-REVIEW: new test for the CloudWatch dashboard
+def test_cloudwatch_dashboard_exists(template):
+    template.resource_count_is("AWS::CloudWatch::Dashboard", 1)

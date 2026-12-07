@@ -1,3 +1,4 @@
+<!-- CLAUDE-REVIEW: NEW root README (replaces docs/(NEEDS EDITING) README.md) -->
 # Cloud Finance
 
 A serverless personal finance tracker on AWS. Users sign in, record income and
@@ -94,6 +95,38 @@ and possibly a small log group for CDK's bucket auto-delete helper
 (`/aws/lambda/InfrastructureStack-CustomS3AutoDeleteObjects...`), which can be
 deleted in the CloudWatch console.
 
+<!-- CLAUDE-REVIEW: new Monitoring and Scaling sections (bonus credit items 2, 5, 6) -->
+## Monitoring and logs
+
+`cdk deploy` creates a CloudWatch dashboard (link in the `DashboardUrl` output) with:
+
+- API Gateway requests, 4XX/5XX errors and latency (average and p99)
+- Lambda invocations, errors and p95 duration for every function
+- DynamoDB consumed read/write capacity, throttled requests and system errors
+- CloudFront requests and error rates for the website
+- A Logs Insights panel listing recent errors from all Lambda log groups
+
+Each Lambda writes to its own CloudWatch log group (`/aws/lambda/...`), kept for
+one week and deleted with the stack.
+
+## Scaling
+
+Every layer is serverless, so nothing has to be resized by hand and the app costs
+close to nothing when idle.
+
+| Layer | How it scales | Limits to know |
+|---|---|---|
+| **CloudFront + S3** | Static files are cached at edge locations worldwide, so most page loads never reach S3. S3 scales automatically. | Effectively none at this size. |
+| **API Gateway** | Managed, scales with requests. | Default account limit is 10,000 requests/s steady with a 5,000 burst; extra requests get `429`. |
+| **Lambda** | A new instance starts for each concurrent request and idle instances are removed. | Default account limit is 1,000 concurrent executions per region, **shared with every other stack in the account** (this is a shared class account). The first request to a new instance adds a cold start of a few hundred ms. |
+| **DynamoDB (on-demand)** | No capacity to set. It handles traffic up to double the previous peak instantly and keeps adapting. | Data is partitioned by `userId`, so users don't compete with each other. Each user's entries live in one partition, which is fine for one person's transactions. |
+| **Cognito** | Managed. | Per-account request rate quotas for sign-in; fine for a class project. |
+
+What grows with usage: `GET /entries` and `GET /entries/sum` read all of a user's
+entries (with pagination), so their time and cost grow with how many entries one
+user has, not with how many users there are. A date-range filter on the sort key
+would be the next step for heavy users.
+
 ## Tests
 
 ```bash
@@ -103,7 +136,8 @@ python -m pytest
 ```
 
 These check the synthesized template for the website, delete-on-destroy
-policies, per-function IAM permissions and authorization on every route.
+policies, per-function IAM permissions, authorization on every route and the
+CloudWatch dashboard. GitHub Actions runs them before every deploy.
 
 ## Local frontend development
 
@@ -125,12 +159,14 @@ docs/             Team notes
 - Entry dates use the browser's current date in UTC.
 - Cognito's default email sender is limited to a small number of emails per day.
 
+<!-- CLAUDE-REVIEW: AI disclosure - make sure it matches what the team actually used -->
 ## Use of AI
 
 - **Claude Code (Anthropic, Claude Opus 5.5)** was used. It wrote the S3 + CloudFront website hosting,
   the per-function least-privilege IAM roles, delete-on-destroy settings,
-  generated frontend configuration, the CDK unit tests, the `cdk deploy`
-  GitHub Actions workflow, and this README. It also fixed a bug that stopped
+  generated frontend configuration, the CloudWatch dashboard, the CDK unit
+  tests, the `cdk deploy` GitHub Actions workflow, and this README (including
+  the Monitoring and Scaling sections). It also fixed a bug that stopped
   the stack from synthesizing (API Gateway authorizer argument). The team
   reviewed all of this code before merging.
 

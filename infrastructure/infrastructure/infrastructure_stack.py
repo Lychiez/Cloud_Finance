@@ -1,3 +1,4 @@
+# CLAUDE-REVIEW: this whole file was reworked; each changed section below is marked.
 import json
 
 from aws_cdk import (
@@ -8,6 +9,7 @@ from aws_cdk import (
     aws_apigateway as apigw,
     aws_cloudfront as cloudfront,
     aws_cloudfront_origins as origins,
+    aws_cloudwatch as cloudwatch,
     aws_cognito as cognito,
     aws_dynamodb as dynamodb,
     aws_iam as iam,
@@ -27,6 +29,7 @@ class InfrastructureStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
+        # CLAUDE-REVIEW: NEW - S3 bucket + CloudFront distribution for the website (was made by hand in the console)
         # ---------------------------------------------------------------
         # Website hosting: private S3 bucket served only through CloudFront
         # ---------------------------------------------------------------
@@ -50,6 +53,7 @@ class InfrastructureStack(Stack):
             price_class=cloudfront.PriceClass.PRICE_CLASS_100,
         )
 
+        # CLAUDE-REVIEW: replaces the FrontendOrigin CfnParameter (defaulted to localhost); now the real CloudFront URL
         frontend_origin = f"https://{distribution.distribution_domain_name}"
         callback_url = f"{frontend_origin}/"
 
@@ -61,7 +65,7 @@ class InfrastructureStack(Stack):
             partition_key=dynamodb.Attribute(name="userId", type=dynamodb.AttributeType.STRING),
             sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),  # "date#transactionId"
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,  # cdk destroy removes it (rubric requirement)
+            removal_policy=RemovalPolicy.DESTROY,  # CLAUDE-REVIEW: was RETAIN; cdk destroy must remove it
         )
 
         # ---------------------------------------------------------------
@@ -71,6 +75,7 @@ class InfrastructureStack(Stack):
             self, "CloudFinanceUserPool",
             self_sign_up_enabled=True,
             sign_in_aliases=cognito.SignInAliases(email=True),
+            # CLAUDE-REVIEW: added auto_verify, account_recovery and removal_policy=DESTROY
             auto_verify=cognito.AutoVerifiedAttrs(email=True),
             standard_attributes=cognito.StandardAttributes(
                 email=cognito.StandardAttribute(required=True, mutable=True)
@@ -86,7 +91,7 @@ class InfrastructureStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
         )
 
-        domain_prefix = f"cloud-finance-{self.account}"
+        domain_prefix = f"cloud-finance-{self.account}"  # CLAUDE-REVIEW: removed .lower(), which broke the CDK token
         user_pool.add_domain(
             "CloudFinanceDomain",
             cognito_domain=cognito.CognitoDomainOptions(domain_prefix=domain_prefix),
@@ -105,6 +110,7 @@ class InfrastructureStack(Stack):
             prevent_user_existence_errors=True,
         )
 
+        # CLAUDE-REVIEW: NEW - per-function IAM role + log group (replaces table.grant_* calls)
         # ---------------------------------------------------------------
         # Lambda functions: one role per function, granted only the
         # DynamoDB actions that function performs, plus writing to its
@@ -155,11 +161,12 @@ class InfrastructureStack(Stack):
             self, "FinanceApi",
             default_cors_preflight_options=apigw.CorsOptions(
                 allow_origins=[frontend_origin],
-                allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+                allow_methods=["GET", "POST", "DELETE", "OPTIONS"],  # CLAUDE-REVIEW: was ALL_METHODS
                 allow_headers=["Authorization", "Content-Type"],
             ),
         )
 
+        # CLAUDE-REVIEW: NEW - CORS headers on API Gateway's own error responses
         # Errors produced by API Gateway itself (e.g. 401 from the Cognito
         # authorizer) need CORS headers too, or the browser hides the status
         # and the frontend cannot detect an expired session.
@@ -177,6 +184,7 @@ class InfrastructureStack(Stack):
             cognito_user_pools=[user_pool],
         )
 
+        # CLAUDE-REVIEW: authorizer passed as keyword (main uses authorization_type + authorizer; same result)
         api.root.add_resource("hello").add_method("GET", apigw.LambdaIntegration(hello_fn), authorizer=authorizer)
 
         entries = api.root.add_resource("entries")
@@ -187,6 +195,7 @@ class InfrastructureStack(Stack):
             "DELETE", apigw.LambdaIntegration(rm_entry), authorizer=authorizer
         )
 
+        # CLAUDE-REVIEW: NEW - uploads frontend/ and generates aws-exports.js (replaces the manual S3 sync)
         # ---------------------------------------------------------------
         # Upload the frontend, with aws-exports.js generated from the real
         # resource values so no manual copy/paste is needed after deploy.
@@ -220,9 +229,132 @@ class InfrastructureStack(Stack):
             ),
         )
 
+        # CLAUDE-REVIEW: new CloudWatch dashboard (bonus credit: metrics + dashboards)
+        # ---------------------------------------------------------------
+        # CloudWatch dashboard: traffic, errors and latency for every layer
+        # ---------------------------------------------------------------
+        functions = {
+            "AddEntry": add_entry,
+            "RemoveEntry": rm_entry,
+            "GetEntries": get_entries,
+            "SumAll": sum_all,
+            "Hello": hello_fn,
+        }
+        five_min = Duration.minutes(5)
+        table_operations = [dynamodb.Operation.PUT_ITEM, dynamodb.Operation.QUERY, dynamodb.Operation.DELETE_ITEM]
+
+        def lambda_graph(title: str, metric_name: str, statistic: str) -> cloudwatch.GraphWidget:
+            return cloudwatch.GraphWidget(
+                title=title,
+                width=8,
+                left=[
+                    fn.metric(metric_name, statistic=statistic, period=five_min, label=name)
+                    for name, fn in functions.items()
+                ],
+            )
+
+        # CloudFront publishes its metrics in us-east-1 with Region=Global.
+        def cloudfront_metric(metric_name: str, statistic: str) -> cloudwatch.Metric:
+            return cloudwatch.Metric(
+                namespace="AWS/CloudFront",
+                metric_name=metric_name,
+                dimensions_map={"DistributionId": distribution.distribution_id, "Region": "Global"},
+                statistic=statistic,
+                period=five_min,
+                region="us-east-1",
+            )
+
+        dashboard = cloudwatch.Dashboard(
+            self, "FinanceDashboard",
+            default_interval=Duration.hours(3),
+        )
+        dashboard.add_widgets(
+            cloudwatch.TextWidget(
+                markdown="# Cloud Finance\nWebsite (CloudFront) → API Gateway → Lambda → DynamoDB. "
+                         "All services scale automatically; see README › Scaling.",
+                width=24, height=2,
+            ),
+        )
+        dashboard.add_widgets(
+            cloudwatch.GraphWidget(
+                title="API requests",
+                width=8,
+                left=[api.metric_count(period=five_min, label="Requests")],
+            ),
+            cloudwatch.GraphWidget(
+                title="API errors",
+                width=8,
+                left=[
+                    api.metric_client_error(period=five_min, label="4XX"),
+                    api.metric_server_error(period=five_min, label="5XX"),
+                ],
+            ),
+            cloudwatch.GraphWidget(
+                title="API latency (ms)",
+                width=8,
+                left=[
+                    api.metric_latency(period=five_min, statistic="Average", label="Average"),
+                    api.metric_latency(period=five_min, statistic="p99", label="p99"),
+                ],
+            ),
+        )
+        dashboard.add_widgets(
+            lambda_graph("Lambda invocations", "Invocations", "Sum"),
+            lambda_graph("Lambda errors", "Errors", "Sum"),
+            lambda_graph("Lambda duration (ms, p95)", "Duration", "p95"),
+        )
+        dashboard.add_widgets(
+            cloudwatch.GraphWidget(
+                title="DynamoDB consumed capacity",
+                width=6,
+                left=[
+                    self.table.metric_consumed_read_capacity_units(period=five_min, label="Read units"),
+                    self.table.metric_consumed_write_capacity_units(period=five_min, label="Write units"),
+                ],
+            ),
+            cloudwatch.GraphWidget(
+                title="DynamoDB throttled requests",
+                width=6,
+                left=[self.table.metric_throttled_requests_for_operations(
+                    operations=table_operations, period=five_min, label="Throttled")],
+            ),
+            cloudwatch.GraphWidget(
+                title="DynamoDB system errors",
+                width=6,
+                left=[self.table.metric_system_errors_for_operations(
+                    operations=table_operations, period=five_min, label="System errors")],
+            ),
+            cloudwatch.GraphWidget(
+                title="Website (CloudFront)",
+                width=6,
+                left=[cloudfront_metric("Requests", "Sum")],
+                right=[cloudfront_metric("4xxErrorRate", "Average"),
+                       cloudfront_metric("5xxErrorRate", "Average")],
+            ),
+        )
+        dashboard.add_widgets(
+            cloudwatch.LogQueryWidget(
+                title="Recent Lambda errors",
+                width=24,
+                log_group_names=[fn.log_group.log_group_name for fn in functions.values()],
+                query_lines=[
+                    "fields @timestamp, @log, @message",
+                    "filter @message like /(?i)(error|exception|traceback)/",
+                    "sort @timestamp desc",
+                    "limit 50",
+                ],
+            ),
+        )
+
         # ---------------------------------------------------------------
         # Outputs
         # ---------------------------------------------------------------
+        CfnOutput(
+            self, "DashboardUrl",  # CLAUDE-REVIEW: new output linking to the dashboard
+            value=f"https://{self.region}.console.aws.amazon.com/cloudwatch/home"
+                  f"?region={self.region}#dashboards:name={dashboard.dashboard_name}",
+        )
+        # CLAUDE-REVIEW: outputs changed: added WebsiteUrl, TableName; removed CognitoRegion, FrontendOriginOutput
         CfnOutput(self, "WebsiteUrl", value=callback_url)
         CfnOutput(self, "ApiUrl", value=api.url)
         CfnOutput(self, "UserPoolId", value=user_pool.user_pool_id)
