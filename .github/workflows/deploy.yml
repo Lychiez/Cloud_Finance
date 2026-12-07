@@ -13,10 +13,31 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infrastructure
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js (for the CDK CLI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          npm install -g aws-cdk@2
+
+      - name: Run stack unit tests
+        run: python -m pytest -q
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.1
@@ -25,12 +46,7 @@ jobs:
           aws-region: us-east-1
           allowed-account-ids: "620339869704"
 
-      - name: Upload website to S3
-        run: |
-          aws s3 sync ./ s3://group5-cloud-finance/ --delete
-
-      - name: Refresh CloudFront cache
-        run: |
-          aws cloudfront create-invalidation \
-            --distribution-id EAKJIH9L8BFFL \
-            --paths "/" "/index.html"
+      # One command creates/updates everything: DynamoDB, Lambdas, API Gateway,
+      # Cognito, the S3 bucket + CloudFront distribution, and the website files.
+      - name: CDK deploy
+        run: cdk deploy --require-approval never

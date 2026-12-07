@@ -1,9 +1,11 @@
+// CDK generates the real file at deploy time
+// Template only. `cdk deploy` replaces this file in the website bucket with the
+// real API URL and Cognito IDs (see DeployWebsite in infrastructure_stack.py).
+// Do not put AWS credentials here.
 window.CLOUD_FINANCE_CONFIG = {
-    // Public frontend configuration from the deployed CDK stack.
-    apiUrl: "https://n1qe4p738i.execute-api.us-east-1.amazonaws.com/prod/",
-    cognitoDomain: "cloud-finance-620339869704",
-    userPoolClientId: "76i3h3fohcp85ublst4t49a4kv",
+    apiUrl: "",
+    cognitoDomain: "",
+    userPoolClientId: "",
     cognitoRegion: "us-east-1",
-    // Must match the Cognito callback/logout URL configured by CDK.
     redirectUri: window.location.origin + "/",
 };

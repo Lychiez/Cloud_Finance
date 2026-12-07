@@ -53,7 +53,7 @@ async function sha256Base64Url(value) {
 
 async function beginSignIn() {
     if (!configIsReady()) {
-        showMessage('Authentication is not configured yet. Fill in frontend/aws-exports.js with the CDK outputs.', true);
+        showMessage('Authentication is not configured. Open the site from the CloudFront WebsiteUrl output of cdk deploy.', true);
         return;
     }
     const verifier = randomString(64);
@@ -309,7 +309,7 @@ signOutButton.addEventListener('click', signOut);
 
 (async function initialize() {
     if (!configIsReady()) {
-        signedOut('Set the Cognito and API values in frontend/aws-exports.js before using sign-in.');
+        signedOut('Authentication is not configured. Open the site from the CloudFront WebsiteUrl output of cdk deploy.');
         return;
     }
     const params = new URLSearchParams(window.location.search);

@@ -4,18 +4,14 @@ aws sts get-caller-identity
 
 cdk init app --language=python
 
-
-# MUST RUN EVERY NEW TERMINAL TO ACTIVATE ENVIRONMENT AND USE CDK COMMANDS
-.venv/bin/activate
-
-
 cdk synth
 cdk diff
 cdk deploy
 
 cd infrastructure
+# MUST RUN EVERY NEW TERMINAL TO ACTIVATE ENVIRONMENT AND USE CDK COMMANDS
 source .venv/bin/activate
 cdk diff
 cdk deploy
 
-aws cloudformation describe-stacks --stack-name InfrastructureStack --query "Stacks[0].Outputs"
+aws cloudformation describe-stacks --stack-name CloudFinanceStack --query "Stacks[0].Outputs"
