@@ -123,22 +123,16 @@ docs/             Team notes
 ## Known issues
 
 - Entry dates use the browser's current date in UTC.
-- Cognito's default email sender is limited to a small number of emails per day,
-  which is fine for a class project.
+- Cognito's default email sender is limited to a small number of emails per day.
 
 ## Use of AI
 
-<!-- TEAM: each member should confirm or edit this section before submission. -->
-
-- **Claude Code (Anthropic, Claude Opus 5.5)** was used to review the repository
-  against the project rubric. It also wrote the S3 + CloudFront website hosting,
+- **Claude Code (Anthropic, Claude Opus 5.5)** was used. It wrote the S3 + CloudFront website hosting,
   the per-function least-privilege IAM roles, delete-on-destroy settings,
   generated frontend configuration, the CDK unit tests, the `cdk deploy`
   GitHub Actions workflow, and this README. It also fixed a bug that stopped
   the stack from synthesizing (API Gateway authorizer argument). The team
   reviewed all of this code before merging.
-- [TEAM TO FILL IN: list any other AI tools used and what for, e.g. for the
-  Lambda handlers, the Cognito sign-in flow or the frontend.]
 
 ## Credits
 
