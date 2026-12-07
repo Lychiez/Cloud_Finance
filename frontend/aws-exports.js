@@ -1,10 +1,9 @@
 window.CLOUD_FINANCE_CONFIG = {
-    // Fill these values from the CDK deployment outputs. Do not put AWS credentials here.
-    apiUrl: "",
-    // Use the Cognito domain prefix output, e.g. "cloud-finance-123456789012".
-    cognitoDomain: "",
-    userPoolClientId: "",
+    // Public frontend configuration from the deployed CDK stack.
+    apiUrl: "https://n1qe4p738i.execute-api.us-east-1.amazonaws.com/prod/",
+    cognitoDomain: "cloud-finance-620339869704",
+    userPoolClientId: "76i3h3fohcp85ublst4t49a4kv",
     cognitoRegion: "us-east-1",
-    // Must exactly match the callback/logout URL configured for the Cognito app client.
+    // Must match the Cognito callback/logout URL configured by CDK.
     redirectUri: window.location.origin + "/",
 };
