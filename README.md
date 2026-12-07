@@ -117,7 +117,7 @@ close to nothing when idle.
 | **API Gateway** | Managed, scales with requests. | Default account limit is 10,000 requests/s steady with a 5,000 burst; extra requests get `429`. |
 | **Lambda** | A new instance starts for each concurrent request and idle instances are removed. | Default account limit is 1,000 concurrent executions per region, **shared with every other stack in the account** (this is a shared class account). The first request to a new instance adds a cold start of a few hundred ms. |
 | **DynamoDB (on-demand)** | No capacity to set. It handles traffic up to double the previous peak instantly and keeps adapting. | Data is partitioned by `userId`, so users don't compete with each other. Each user's entries live in one partition, which is fine for one person's transactions. |
-| **Cognito** | Managed. | Per-account request rate quotas for sign-in; fine for a class project. |
+| **Cognito** | Managed. | Per-account request rate quotas for sign-in.
 
 What grows with usage: `GET /entries` and `GET /entries/sum` read all of a user's
 entries (with pagination), so their time and cost grow with how many entries one
@@ -159,7 +159,7 @@ docs/             Team notes
 ## Use of AI
 
 - **Claude Code (Anthropic, Claude Opus 5.5)** was used. It wrote the CloudWatch dashboard, 
-  the CDK unit tests, the `cdk deploy` GitHub Actions workflow, and this README (including
+  the CDK unit tests, and this README (including
   the Monitoring and Scaling sections). It also fixed a bug that stopped
   the stack from synthesizing (API Gateway authorizer argument).
 
