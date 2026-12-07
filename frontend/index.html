@@ -4,51 +4,62 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cloud Finance</title>
-    <link rel="stylesheet" href="styles.css?v=7">
-    <script src="script.js?v=5" defer></script>
+    <link rel="stylesheet" href="styles.css?v=8">
+    <script src="aws-exports.js?v=1" defer></script>
+    <script src="script.js?v=6" defer></script>
 </head>
 <body>
-    <section class="spending-summary" aria-labelledby="spending-title">
-        <h1 id="spending-title">Total Spending</h1>
-        <p id="total-spending-amount">$0.00</p>
-    </section>
+    <header class="account-bar">
+        <p id="auth-status" aria-live="polite">Checking sign-in…</p>
+        <button id="sign-in-button" type="button" hidden>Sign in / Create account</button>
+        <button id="sign-out-button" type="button" hidden>Sign out</button>
+    </header>
 
-    <section class="top-summary" aria-labelledby="top-title">
-        <h2 id="top-title">Top Three Spending Categories</h2>
-        <div id="top-categories" class="paragraph-row" aria-live="polite">
-            <p>No Records</p>
-        </div>
-    </section>
-    <main>
-        <form id="spending-form" class="spending-form">
-            <div class="spending-form-controls">
-                <div class="transaction-field" role="group" aria-labelledby="transaction-label">
-                    <span id="transaction-label" class="field-label">Transaction</span>
-                    <div class="transaction-inputs">
-                        <input id="spending-input" name="amount" type="number" step="0.01" placeholder="0.00" aria-label="Amount" required>
-                        <input id="description-input" name="description" type="text" placeholder="Description" aria-label="Description" required>
-                    </div>
-                </div>
-                <div class="category-field">
-                    <label for="category-select" class="field-label">Category</label>
-                    <select name="category" id="category-select" required>
-                        <option value="" selected disabled>Select</option>
-                        <option value="Food">Food</option>
-                        <option value="Games">Games</option>
-                        <option value="Finance">Finance</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-                <button type="submit">Add</button>
+    <p id="app-message" class="app-message" role="status" aria-live="polite"></p>
+
+    <div id="finance-app" hidden>
+        <section class="spending-summary" aria-labelledby="spending-title">
+            <h1 id="spending-title">Total Spending</h1>
+            <p id="total-spending-amount">$0.00</p>
+        </section>
+
+        <section class="top-summary" aria-labelledby="top-title">
+            <h2 id="top-title">Top Three Spending Categories</h2>
+            <div id="top-categories" class="paragraph-row" aria-live="polite">
+                <p>No Records</p>
             </div>
-        </form>
+        </section>
+        <main>
+            <form id="spending-form" class="spending-form">
+                <div class="spending-form-controls">
+                    <div class="transaction-field" role="group" aria-labelledby="transaction-label">
+                        <span id="transaction-label" class="field-label">Transaction</span>
+                        <div class="transaction-inputs">
+                            <input id="spending-input" name="amount" type="number" step="0.01" placeholder="0.00" aria-label="Amount" required>
+                            <input id="description-input" name="description" type="text" placeholder="Description" aria-label="Description" maxlength="500" required>
+                        </div>
+                    </div>
+                    <div class="category-field">
+                        <label for="category-select" class="field-label">Category</label>
+                        <select name="category" id="category-select" required>
+                            <option value="" selected disabled>Select</option>
+                            <option value="Food">Food</option>
+                            <option value="Games">Games</option>
+                            <option value="Finance">Finance</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <button type="submit">Add</button>
+                </div>
+            </form>
 
-        <div class="spending-entries" aria-live="polite">
-            <h2>Entered Amounts</h2>
-            <ul id="spending-list">
-                <li id="spending-empty">No amounts entered yet.</li>
-            </ul>
-        </div>
-    </main>
+            <div class="spending-entries" aria-live="polite">
+                <h2>Entered Amounts</h2>
+                <ul id="spending-list">
+                    <li id="spending-empty">No amounts entered yet.</li>
+                </ul>
+            </div>
+        </main>
+    </div>
 </body>
 </html>

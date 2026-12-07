@@ -1,27 +1,47 @@
 import json
 import os
+from datetime import date
 import boto3
 
+
 table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "null")
+
+
+def response(status_code, body):
+    return {
+        "statusCode": status_code,
+        "headers": {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": FRONTEND_ORIGIN,
+            "Vary": "Origin",
+        },
+        "body": json.dumps(body),
+    }
+
+
+def authenticated_user_id(event):
+    claims = event.get("requestContext", {}).get("authorizer", {}).get("claims", {})
+    user_id = claims.get("sub")
+    if not user_id:
+        raise ValueError("Missing authenticated Cognito subject")
+    return user_id
+
 
 def handler(event, context):
-    path_params = event.get("pathParameters") or {}
-    body = json.loads(event.get("body") or "{}")
-
-    user_id = body["userId"]      # Use authenticated user's identity once API authentication is added.
-    date = path_params.get("date")
-    transaction_id = path_params.get("transactionId")
-
-    if not date or not transaction_id:
-        return {"statusCode": 400, "body": "Missing date or transactionId."}
+    try:
+        user_id = authenticated_user_id(event)
+        path_params = event.get("pathParameters") or {}
+        date_value = path_params["date"]
+        date.fromisoformat(date_value)
+        transaction_id = path_params["transactionId"]
+        if not transaction_id or len(transaction_id) > 100 or "#" in transaction_id:
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        return response(400, {"error": "Invalid route parameters"})
 
     table.delete_item(Key={
         "userId": user_id,
-        "sk": f"{date}#{transaction_id}",
+        "sk": f"{date_value}#{transaction_id}",
     })
-
-    return {
-        "statusCode": 200,
-        "headers": {"Access-Control-Allow-Origin": "*"},
-        "body": json.dumps({"message": "Entry removed."}),
-    }
+    return response(200, {"message": "Entry removed."})
